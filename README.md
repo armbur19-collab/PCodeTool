@@ -2,7 +2,8 @@
 
 Werkzeug zur Analyse von PowerBuilder-Quellcode. Die Oberfläche orientiert sich an
 Visual Studio: Menüleiste, andockbare Werkzeugfenster (auch als eigenes Fenster
-abkoppelbar) und Dokumente mit Tabs.
+abkoppelbar) und Dokumente mit Tabs – in einem flachen, modernen Farbschema im
+Stil von Visual Studio 2022 (hell, klare Linien, dezente Ränder).
 
 ## Funktionsumfang (Grundgerüst)
 
@@ -61,7 +62,7 @@ Die DLLs liegen unter `PBCodeTool\lib` (kein NuGet-Restore nötig):
 
 | Bibliothek | Zweck |
 | --- | --- |
-| DockPanelSuite 3.1.1 + ThemeVS2015 | Andockbare/floating Fenster, VS-Design |
+| DockPanelSuite 3.1.1 + ThemeVS2015 | Andockbare/floating Fenster; Farbschema über eigenes flaches `ModernLightTheme` im VS2022-Stil |
 | FastColoredTextBox 2.16.24 | Code-Editor mit Syntaxhervorhebung |
 
 ## Projektstruktur

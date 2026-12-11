@@ -103,6 +103,7 @@ UI/VsPalette      Farben, ColorTable/Renderer, Icons, App-Icon
 | `UI/MarkerStyles.cs` | 81 | Markerfarben und Toolbar-Symbole |
 | `UI/HighlightStyles.cs` | 68 | Fünf Hintergrundfarben für Vorkommen-Markierungen |
 | `UI/ColorSwatch.cs` | 46 | Gemeinsame 16×16-Farbquadrate für Menüs/Toolbar |
+| `UI/ModernLightTheme.cs` | 108 | Flaches VS2022-Farbschema für das DockPanel |
 | `UI/VsPalette.cs` | 260 | Farben, Renderer, Typ-Icons, App-Icon |
 | `UI/PbSyntaxHighlighter.cs` | 87 | PowerScript-Highlighting |
 | `MainForm.cs` | 589 | Anwendungslogik des Hauptfensters |
@@ -304,14 +305,22 @@ Schlüsselwörter überdecken:
 | Kommentare (`//…`) | `#008000` |
 | `$PBExport…`-Kopfzeilen | grau, kursiv |
 
-### 5.8 Design (`VsPalette`)
+### 5.8 Design (`VsPalette`, `ModernLightTheme`)
 
-* Farben: Fenster `#F5F6F7`, Fläche weiß, Rahmen `#DCDFE3`, Text `#1E1E1E`,
-  Hover `#E5F0FA`, gedrückt `#CCE4F7`, Akzent `#0067C0`.
-* Eigene `ProfessionalColorTable`/Renderer für MenuStrip, ToolStrips und
+* **Theme**: eigenes `ModernLightTheme` (leitet von `VS2015LightTheme` ab) mit
+  flachem VS2022-Farbschema – keine Verläufe mehr: Fenstergrau `#F3F3F3`,
+  Flächen weiß, Ränder `#DCDCDC`, Text `#1E1E1E`, gedämpft `#605E5C`,
+  Hover `#E8F1FB`, Akzent `#0067C0`. Umgeschrieben werden `ColorPalette`
+  (Dokument-Tabs, Auto-Hide-Leiste, Werkzeugfenster-Köpfe, Ränder) und die
+  Skin-Verläufe (Tab-Streifen; `Start=End` = flache Fläche). Geometrie/Verhalten
+  bleiben wie im VS2015-Theme.
+* Farben auch für Menüs/Toolbars/Statusleiste über `VsPalette` (gleiche Werte);
+  eigene `ProfessionalColorTable`/Renderer für MenuStrip, ToolStrips und
   Statusleiste (statt Office-Blau).
-* Laufzeit-generiertes Anwendungssymbol (32×32, blau, „PB“) inkl.
-  `DestroyIcon`-Aufräumen.
+* Anwendungslsymbol: flaches, abgerundetes Quadrat in Akzentblau mit „PB“
+  (statt Verlauf-Gradient).
+* Laufzeit-generierte Typ-Icons für den Source Explorer (16×16, farbiges
+  Kürzel je Objektart).
 
 ### 5.9 Einstellungen (`AppSettings`)
 

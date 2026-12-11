@@ -9,20 +9,20 @@ using PBCodeTool.PowerBuilder;
 
 namespace PBCodeTool.UI
 {
-    /// <summary>Farbpalette im Stil von Visual Studio (helles Design).</summary>
+    /// <summary>Farbpalette im Stil von Visual Studio 2022 (flaches Hell-Design).</summary>
     internal static class VsPalette
     {
         public static readonly Color Surface = Color.White;
-        public static readonly Color Window = Color.FromArgb(0xF5, 0xF6, 0xF7);
-        public static readonly Color Border = Color.FromArgb(0xDC, 0xDF, 0xE3);
+        public static readonly Color Window = Color.FromArgb(0xF3, 0xF3, 0xF3);
+        public static readonly Color Border = Color.FromArgb(0xE1, 0xE1, 0xE1);
         public static readonly Color Text = Color.FromArgb(0x1E, 0x1E, 0x1E);
-        public static readonly Color MutedText = Color.FromArgb(0x6E, 0x76, 0x82);
-        public static readonly Color Hover = Color.FromArgb(0xE5, 0xF0, 0xFA);
-        public static readonly Color Pressed = Color.FromArgb(0xCC, 0xE4, 0xF7);
-        public static readonly Color Selection = Color.FromArgb(0xD6, 0xE8, 0xF6);
+        public static readonly Color MutedText = Color.FromArgb(0x60, 0x5E, 0x5C);
+        public static readonly Color Hover = Color.FromArgb(0xE8, 0xF1, 0xFB);
+        public static readonly Color Pressed = Color.FromArgb(0xD6, 0xE7, 0xF7);
+        public static readonly Color Selection = Color.FromArgb(0xCCE8FF);
         public static readonly Color Accent = Color.FromArgb(0x00, 0x67, 0xC0);
 
-        /// <summary>Erzeugt ein einfaches Anwendungssymbol im VS-Look.</summary>
+        /// <summary>Erzeugt ein einfaches, flaches Anwendungssymbol im VS2022-Look.</summary>
         public static Icon CreateAppIcon()
         {
             using (var bitmap = new Bitmap(32, 32))
@@ -34,7 +34,7 @@ namespace PBCodeTool.UI
 
                     var bounds = new RectangleF(1, 1, 30, 30);
                     using (GraphicsPath path = RoundedRectangle(bounds, 6f))
-                    using (var brush = new LinearGradientBrush(bounds, Color.FromArgb(0x1F, 0x74, 0xC4), Color.FromArgb(0x0B, 0x45, 0x82), 90f))
+                    using (var brush = new SolidBrush(Accent))
                     {
                         graphics.FillPath(brush, path);
                     }

@@ -85,7 +85,7 @@ namespace PBCodeTool
 
         private void InitializeDocking()
         {
-            dockPanel.Theme = new VS2015LightTheme();
+            dockPanel.Theme = new ModernLightTheme();
             dockPanel.DocumentStyle = DocumentStyle.DockingWindow;
             dockPanel.DocumentTabStripLocation = DocumentTabStripLocation.Top;
             dockPanel.DockLeftPortion = 340;

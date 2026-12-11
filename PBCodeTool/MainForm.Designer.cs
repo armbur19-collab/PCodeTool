@@ -81,7 +81,7 @@
             // 
             // menuStrip
             // 
-            this.menuStrip.BackColor = System.Drawing.Color.FromArgb(245, 246, 247);
+            this.menuStrip.BackColor = System.Drawing.Color.FromArgb(243, 243, 243);
             this.menuStrip.Font = new System.Drawing.Font("Segoe UI", 9F);
             this.menuStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.menuFile,
@@ -274,7 +274,7 @@
             // 
             // dockPanel
             // 
-            this.dockPanel.BackColor = System.Drawing.Color.FromArgb(245, 246, 247);
+            this.dockPanel.BackColor = System.Drawing.Color.FromArgb(243, 243, 243);
             this.dockPanel.Dock = System.Windows.Forms.DockStyle.Fill;
             this.dockPanel.Location = new System.Drawing.Point(0, 26);
             this.dockPanel.Name = "dockPanel";
@@ -283,7 +283,7 @@
             // 
             // statusStrip
             // 
-            this.statusStrip.BackColor = System.Drawing.Color.FromArgb(245, 246, 247);
+            this.statusStrip.BackColor = System.Drawing.Color.FromArgb(243, 243, 243);
             this.statusStrip.Font = new System.Drawing.Font("Segoe UI", 9F);
             this.statusStrip.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.statusLabelProject,
