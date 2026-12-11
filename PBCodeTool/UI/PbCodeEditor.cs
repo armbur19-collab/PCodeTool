@@ -24,6 +24,7 @@ namespace PBCodeTool.UI
     {
         private const int WmLeftButtonDown = 0x0201;
         private const int WmLeftButtonDoubleClick = 0x0203;
+        private const int WmRightButtonDown = 0x0204;
 
         /// <summary>Wird beim Klick in die Randspalte ausgelöst.</summary>
         public event EventHandler<GutterClickEventArgs> GutterClicked;
@@ -59,7 +60,42 @@ namespace PBCodeTool.UI
                 }
             }
 
+            if (m.Msg == WmRightButtonDown)
+            {
+                int lParam = m.LParam.ToInt32();
+                int x = (short)(lParam & 0xFFFF);
+                int y = (short)((lParam >> 16) & 0xFFFF);
+
+                if (x >= LeftIndent && x < ClientSize.Width && y >= 0 && y < ClientSize.Height)
+                {
+                    // Rechtsklick außerhalb der Auswahl setzt den Cursor dorthin,
+                    // innerhalb der Auswahl bleibt sie für das Kontextmenü erhalten.
+                    Place place = PointToPlace(new Point(x, y));
+                    if (!IsInsideSelection(place))
+                    {
+                        Selection.Start = place;
+                        Selection.End = place;
+                    }
+                }
+            }
+
             base.WndProc(ref m);
+        }
+
+        private bool IsInsideSelection(Place place)
+        {
+            int position = PlaceToPosition(place);
+            int start = PlaceToPosition(Selection.Start);
+            int end = PlaceToPosition(Selection.End);
+
+            if (start > end)
+            {
+                int swap = start;
+                start = end;
+                end = swap;
+            }
+
+            return position >= start && position < end;
         }
     }
 }

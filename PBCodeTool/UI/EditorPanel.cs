@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -32,7 +33,7 @@ namespace PBCodeTool.UI
         private const int MaxHighlightedTextLength = 512 * 1024;
         private const int MaxAnalyzedTextLength = 4 * 1024 * 1024;
         private const int MarkerGutterReservedChars = 3;
-        private const int MaxWordHighlightMatches = 5000;
+        private const int MaxHighlightMatches = 5000;
 
         private static readonly Color WordHighlightColor = Color.FromArgb(0xC8, 0xEE, 0xC8);
 
@@ -44,14 +45,23 @@ namespace PBCodeTool.UI
         private readonly ToolStripLabel _infoLabel;
         private readonly TextStyle _wordHighlightStyle;
         private readonly StyleIndex _wordHighlightIndex;
+        private readonly TextStyle[] _markingStyles;
+        private readonly StyleIndex[] _markingIndexes;
+        private readonly List<MarkingEntry> _markings = new List<MarkingEntry>();
 
         private PbDocument _document;
         private bool _suppressMemberSelection;
         private string _highlightWord;
         private string _textSnapshot;
+        private int[] _lineStarts;
         private int _activeMarkerStyle;
         private ToolStripSplitButton _markerButton;
         private ToolStripMenuItem[] _markerStyleItems;
+        private ContextMenuStrip _contextMenu;
+        private ToolStripMenuItem _markOccurrencesMenu;
+        private ToolStripMenuItem[] _markColorItems;
+        private ToolStripMenuItem _removeMarkingItem;
+        private ToolStripMenuItem _clearMarkingsItem;
 
         public EditorPanel(PbSourceFile file, string text, Encoding encoding)
         {
@@ -68,9 +78,29 @@ namespace PBCodeTool.UI
             Font = new Font("Segoe UI", 9F);
             BackColor = VsPalette.Surface;
 
-            _editor = CreateEditor(text);
-            _wordHighlightStyle = new TextStyle(new SolidBrush(WordHighlightColor), null, FontStyle.Regular);
+            _editor = CreateEditor();
+            _wordHighlightStyle = new TextStyle(null, new SolidBrush(WordHighlightColor), FontStyle.Regular);
             _wordHighlightIndex = (StyleIndex)(1 << _editor.AddStyle(_wordHighlightStyle));
+
+            _markingStyles = new TextStyle[HighlightStyles.Count];
+            _markingIndexes = new StyleIndex[HighlightStyles.Count];
+            for (int i = 0; i < HighlightStyles.Count; i++)
+            {
+                _markingStyles[i] = HighlightStyles.CreateStyle(i);
+                _markingIndexes[i] = (StyleIndex)(1 << _editor.AddStyle(_markingStyles[i]));
+            }
+
+            // Wichtig: Markierungs-Stile zuerst registrieren, damit die
+            // Syntaxhervorhebung (spätere Stile) die Hintergründe nicht überdeckt.
+            if (text != null && text.Length <= MaxHighlightedTextLength)
+            {
+                _editor.SyntaxHighlighter = new PbSyntaxHighlighter(_editor);
+            }
+
+            _editor.Text = text ?? string.Empty;
+            _editor.IsChanged = false;
+            _editor.ClearUndo();
+
             _memberBox = new ToolStripComboBox();
             _infoLabel = new ToolStripLabel();
             _toolStrip = CreateToolStrip();
@@ -85,6 +115,9 @@ namespace PBCodeTool.UI
             _editor.MouseDown += EditorMouseDown;
             _editor.MouseDoubleClick += EditorMouseDoubleClick;
             _editor.GutterClicked += EditorGutterClicked;
+
+            _contextMenu = CreateEditorContextMenu();
+            _editor.ContextMenuStrip = _contextMenu;
 
             ParseAndFill();
             UpdateMarkerUi();
@@ -182,7 +215,7 @@ namespace PBCodeTool.UI
             }
         }
 
-        private PbCodeEditor CreateEditor(string text)
+        private PbCodeEditor CreateEditor()
         {
             var editor = new PbCodeEditor
             {
@@ -202,14 +235,6 @@ namespace PBCodeTool.UI
             };
 
             editor.Language = Language.Custom;
-            if (text != null && text.Length <= MaxHighlightedTextLength)
-            {
-                editor.SyntaxHighlighter = new PbSyntaxHighlighter(editor);
-            }
-
-            editor.Text = text ?? string.Empty;
-            editor.IsChanged = false;
-            editor.ClearUndo();
             return editor;
         }
 
@@ -575,75 +600,11 @@ namespace PBCodeTool.UI
         }
 
         /// <summary>
-        /// Setzt oder entfernt den Hintergrund für alle Vorkommen eines Wortes.
-        /// Bewusst ohne Regex über das ganze Dokument, damit auch große Dateien schnell bleiben.
+        /// Setzt oder entfernt den Hintergrund für alle Vorkommen eines Wortes (Doppelklick).
         /// </summary>
         private void ApplyWordStyle(string word, bool apply)
         {
-            if (string.IsNullOrEmpty(word))
-            {
-                return;
-            }
-
-            string text = GetTextSnapshot();
-            if (text.Length == 0)
-            {
-                return;
-            }
-
-            int position = 0;
-            int matches = 0;
-            int line = 0;
-            int lineStart = 0;
-            int scanned = 0;
-
-            while (position <= text.Length - word.Length)
-            {
-                int found = text.IndexOf(word, position, StringComparison.OrdinalIgnoreCase);
-                if (found < 0)
-                {
-                    break;
-                }
-
-                // Zeile und Spalte des Treffers fortschreiben (keine Positionsumrechnung).
-                while (scanned < found)
-                {
-                    int newLine = text.IndexOf('\n', scanned, found - scanned);
-                    if (newLine < 0)
-                    {
-                        scanned = found;
-                        break;
-                    }
-
-                    line++;
-                    lineStart = newLine + 1;
-                    scanned = newLine + 1;
-                }
-
-                if (IsWordBoundary(text, found, word.Length))
-                {
-                    Place start = new Place(found - lineStart, line);
-                    Place end = new Place(found - lineStart + word.Length, line);
-                    Range range = _editor.GetRange(start, end);
-
-                    if (apply)
-                    {
-                        range.SetStyle(_wordHighlightIndex);
-                    }
-                    else
-                    {
-                        range.ClearStyle(_wordHighlightIndex);
-                    }
-
-                    matches++;
-                    if (matches >= MaxWordHighlightMatches)
-                    {
-                        break;
-                    }
-                }
-
-                position = found + word.Length;
-            }
+            ApplyOccurrences(word, _wordHighlightIndex, apply);
         }
 
         private string GetTextSnapshot()
@@ -656,15 +617,318 @@ namespace PBCodeTool.UI
             return _textSnapshot;
         }
 
-        private static bool IsWordBoundary(string text, int start, int length)
+        /// <summary>
+        /// Wendet einen Stil auf alle Vorkommen eines Textes an (oder entfernt ihn).
+        /// Sucht linear über den zwischengespeicherten Text; die Fundstellen werden
+        /// über PositionToPlace in Editorpositionen umgerechnet.
+        /// </summary>
+        private void ApplyOccurrences(string text, StyleIndex styleIndex, bool apply)
         {
-            if (start > 0 && IsWordChar(text[start - 1]))
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            string document = GetTextSnapshot();
+            if (document.Length == 0 || text.Length > document.Length)
+            {
+                return;
+            }
+
+            int[] lineStarts = GetLineStarts();
+            int position = 0;
+            int matches = 0;
+            int line = 0;
+
+            while (position <= document.Length - text.Length)
+            {
+                int found = document.IndexOf(text, position, StringComparison.OrdinalIgnoreCase);
+                if (found < 0)
+                {
+                    break;
+                }
+
+                if (IsOccurrenceBoundary(document, found, text))
+                {
+                    // Fundstelle über die (einmalig gebauten) Zeilenanfänge zuordnen.
+                    while (line + 1 < lineStarts.Length && lineStarts[line + 1] <= found)
+                    {
+                        line++;
+                    }
+
+                    int endOffset = found + text.Length;
+                    int endLine = line;
+                    while (endLine + 1 < lineStarts.Length && lineStarts[endLine + 1] < endOffset)
+                    {
+                        endLine++;
+                    }
+
+                    Place start = new Place(found - lineStarts[line], line);
+                    Place end = new Place(endOffset - lineStarts[endLine], endLine);
+                    Range range = _editor.GetRange(start, end);
+
+                    if (apply)
+                    {
+                        range.SetStyle(styleIndex);
+                    }
+                    else
+                    {
+                        range.ClearStyle(styleIndex);
+                    }
+
+                    matches++;
+                    if (matches >= MaxHighlightMatches)
+                    {
+                        break;
+                    }
+                }
+
+                position = found + text.Length;
+            }
+        }
+
+        /// <summary>Zeilenanfänge des zwischengespeicherten Textes (einmalig berechnet).</summary>
+        private int[] GetLineStarts()
+        {
+            if (_lineStarts != null)
+            {
+                return _lineStarts;
+            }
+
+            string text = GetTextSnapshot();
+            var starts = new List<int>(Math.Max(64, text.Length / 40));
+            starts.Add(0);
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '\n')
+                {
+                    starts.Add(i + 1);
+                }
+            }
+
+            _lineStarts = starts.ToArray();
+            return _lineStarts;
+        }
+
+        /// <summary>
+        /// Ganze Wörter sollen sich nicht gegenseitig treffen: „kunde“ findet nicht
+        /// „kunden“. Beginnt/endet die Auswahl mit einem Sonderzeichen, wird an
+        /// dieser Seite keine Wortgrenze verlangt.
+        /// </summary>
+        private static bool IsOccurrenceBoundary(string document, int found, string text)
+        {
+            if (IsWordChar(text[0]) && found > 0 && IsWordChar(document[found - 1]))
             {
                 return false;
             }
 
-            int end = start + length;
-            return end >= text.Length || !IsWordChar(text[end]);
+            int end = found + text.Length;
+            if (IsWordChar(text[text.Length - 1]) && end < document.Length && IsWordChar(document[end]))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        // ----------------------------------------------------------- Markierungen
+
+        private ContextMenuStrip CreateEditorContextMenu()
+        {
+            var menu = new ContextMenuStrip
+            {
+                Font = new Font("Segoe UI", 9F),
+                Renderer = new VsMenuRenderer(),
+                BackColor = VsPalette.Surface
+            };
+
+            menu.Items.Add(new ToolStripMenuItem("Ausschneiden", null, delegate { _editor.Cut(); })
+            {
+                ShortcutKeyDisplayString = "Ctrl+X"
+            });
+            menu.Items.Add(new ToolStripMenuItem("Kopieren", null, delegate { _editor.Copy(); })
+            {
+                ShortcutKeyDisplayString = "Ctrl+C"
+            });
+            menu.Items.Add(new ToolStripMenuItem("Einfügen", null, delegate { _editor.Paste(); })
+            {
+                ShortcutKeyDisplayString = "Ctrl+V"
+            });
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(new ToolStripMenuItem("Rückgängig", null, delegate { _editor.Undo(); })
+            {
+                ShortcutKeyDisplayString = "Ctrl+Z"
+            });
+            menu.Items.Add(new ToolStripMenuItem("Wiederholen", null, delegate { _editor.Redo(); })
+            {
+                ShortcutKeyDisplayString = "Ctrl+Y"
+            });
+            menu.Items.Add(new ToolStripSeparator());
+
+            _markOccurrencesMenu = new ToolStripMenuItem("Alle Vorkommen markieren");
+            _markColorItems = new ToolStripMenuItem[HighlightStyles.Count];
+            for (int i = 0; i < HighlightStyles.Count; i++)
+            {
+                int styleIndex = i;
+                var item = new ToolStripMenuItem(HighlightStyles.Describe(i))
+                {
+                    Image = HighlightStyles.SwatchOf(i),
+                    Tag = styleIndex
+                };
+                item.Click += delegate { MarkAllOccurrences(styleIndex); };
+                _markOccurrencesMenu.DropDownItems.Add(item);
+                _markColorItems[i] = item;
+            }
+
+            _removeMarkingItem = new ToolStripMenuItem("Markierung entfernen");
+            _removeMarkingItem.Click += delegate { RemoveMarking(); };
+
+            _clearMarkingsItem = new ToolStripMenuItem("Alle Markierungen entfernen");
+            _clearMarkingsItem.Click += delegate { ClearAllMarkings(); };
+
+            menu.Items.Add(_markOccurrencesMenu);
+            menu.Items.Add(_removeMarkingItem);
+            menu.Items.Add(_clearMarkingsItem);
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(new ToolStripMenuItem("Alles auswählen", null, delegate { _editor.SelectAll(); })
+            {
+                ShortcutKeyDisplayString = "Ctrl+A"
+            });
+
+            menu.Opening += ContextMenuOpening;
+            return menu;
+        }
+
+        private void ContextMenuOpening(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            string key = GetMarkingKey();
+            bool hasKey = !string.IsNullOrEmpty(key);
+            int markedStyle = hasKey ? FindMarkingStyle(key) : -1;
+
+            _markOccurrencesMenu.Enabled = hasKey;
+            _removeMarkingItem.Enabled = markedStyle >= 0;
+            _clearMarkingsItem.Enabled = _markings.Count > 0;
+
+            for (int i = 0; i < _markColorItems.Length; i++)
+            {
+                _markColorItems[i].Checked = i == markedStyle;
+            }
+        }
+
+        /// <summary>Farbe eines bereits markierten Begriffs oder -1.</summary>
+        private int FindMarkingStyle(string text)
+        {
+            foreach (MarkingEntry entry in _markings)
+            {
+                if (string.Equals(entry.Text, text, StringComparison.OrdinalIgnoreCase))
+                {
+                    return entry.StyleIndex;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>Auswahl (getrimmt) oder – ohne Auswahl – das Wort unter dem Cursor.</summary>
+        private string GetMarkingKey()
+        {
+            string selected = _editor.Selection.Text;
+            if (selected != null)
+            {
+                selected = selected.Trim();
+                if (selected.Length > 0)
+                {
+                    return selected;
+                }
+            }
+
+            Place caret = _editor.Selection.Start;
+            if (caret.iLine < 0 || caret.iLine >= _editor.LinesCount)
+            {
+                return null;
+            }
+
+            return ExtractWord(_editor.GetLineText(caret.iLine), caret.iChar);
+        }
+
+        private void MarkAllOccurrences(int styleIndex)
+        {
+            string text = GetMarkingKey();
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            // Ein Begriff hat genau eine Farbe: alten Eintrag samt Stil entfernen.
+            RemoveMarkingEntries(text);
+
+            ApplyOccurrences(text, _markingIndexes[styleIndex], true);
+            _markings.Add(new MarkingEntry(text, styleIndex));
+            _editor.Invalidate();
+        }
+
+        private void RemoveMarking()
+        {
+            string text = GetMarkingKey();
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            RemoveMarkingEntries(text);
+            _editor.Invalidate();
+        }
+
+        private void RemoveMarkingEntries(string text)
+        {
+            for (int i = _markings.Count - 1; i >= 0; i--)
+            {
+                MarkingEntry entry = _markings[i];
+                if (!string.Equals(entry.Text, text, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                ApplyOccurrences(entry.Text, _markingIndexes[entry.StyleIndex], false);
+                _markings.RemoveAt(i);
+            }
+        }
+
+        private void ClearAllMarkings()
+        {
+            if (_markings.Count == 0)
+            {
+                return;
+            }
+
+            var cleared = new bool[HighlightStyles.Count];
+            foreach (MarkingEntry entry in _markings)
+            {
+                int styleIndex = entry.StyleIndex;
+                if (styleIndex < 0 || styleIndex >= cleared.Length || cleared[styleIndex])
+                {
+                    continue;
+                }
+
+                _editor.Range.ClearStyle(_markingIndexes[styleIndex]);
+                cleared[styleIndex] = true;
+            }
+
+            _markings.Clear();
+            _editor.Invalidate();
+        }
+
+        private sealed class MarkingEntry
+        {
+            public MarkingEntry(string text, int styleIndex)
+            {
+                Text = text;
+                StyleIndex = styleIndex;
+            }
+
+            public string Text { get; private set; }
+
+            public int StyleIndex { get; private set; }
         }
 
         private void ParseAndFill()
@@ -805,6 +1069,7 @@ namespace PBCodeTool.UI
         private void EditorTextChanged(object sender, TextChangedEventArgs e)
         {
             _textSnapshot = null;
+            _lineStarts = null;
             UpdateTabText();
         }
 

@@ -21,6 +21,10 @@ abkoppelbar) und Dokumente mit Tabs.
   * **Doppelklick auf ein Wort** hebt alle Vorkommen im Dokument mit grünem
     Hintergrund hervor (Groß-/Kleinschreibung egal); einfacher Klick oder Esc
     hebt die Hervorhebung wieder auf
+  * **Alle Vorkommen markieren**: Text mit der Maus auswählen, Rechtsklick →
+    „Alle Vorkommen markieren“ → Farbe (Gelb, Rot, Grün, Hellblau, Orange).
+    Bis zu fünf Begriffe bleiben gleichzeitig farbig; „Markierung entfernen“
+    löscht den Begriff unter dem Cursor, „Alle Markierungen entfernen“ alle
   * **Marker** (Lesezeichen) in fünf Farben: Klick in die linke Randspalte oder
     Ctrl+F2 setzt/entfernt einen Marker, F2/Shift+F2 springen zum nächsten/vorherigen,
     Ctrl+Shift+F2 entfernt alle; die Farbe wird über die Schaltfläche „Marker“
@@ -70,9 +74,11 @@ PBCodeTool/
     PbFileIO.cs                        Kodierungserkennung beim Lesen/Schreiben
   UI/
     SourceExplorerPanel.cs             Source Explorer (DockContent)
-    EditorPanel.cs                     Code-Fenster mit Funktions-Dropdown und Markern (DockContent)
-    PbCodeEditor.cs                    FastColoredTextBox mit Klickauswertung in der Randspalte
+    EditorPanel.cs                     Code-Fenster mit Funktions-Dropdown, Markern und Markierungen (DockContent)
+    PbCodeEditor.cs                    FastColoredTextBox mit Randspalten- und Rechtsklickbehandlung
     MarkerStyles.cs                    Markerfarben und Toolbar-Symbole
+    HighlightStyles.cs                 Fünf Hintergrundfarben für Vorkommen-Markierungen
+    ColorSwatch.cs                     Gemeinsame 16×16-Farbquadrate für Menüs/Toolbar
     PbSyntaxHighlighter.cs             Syntaxhervorhebung für PowerScript
     VsPalette.cs                       Farben, Renderer, Icons
 ```
@@ -82,6 +88,7 @@ PBCodeTool/
 * Binäre `.pbl`-Bibliotheken werden nicht direkt gelesen – benötigt werden exportierte
   Quellen (die PB-"unversioned source"-Verzeichnisse mit `.pbl`-Ordnern funktionieren).
 * Das Fensterlayout wird noch nicht gespeichert.
-* Marker werden nicht mit der Datei gespeichert; sie gelten nur für die geöffnete Sitzung.
+* Marker und farbige Vorkommen-Markierungen werden nicht mit der Datei gespeichert;
+  sie gelten nur für die geöffnete Sitzung.
 * Geplant: Objekt-Explorer, Navigation "Gehe zur Definition" über Dateigrenzen,
   Suche über das gesamte Projekt, Layout-Persistenz.

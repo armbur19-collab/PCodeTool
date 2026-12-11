@@ -1,5 +1,4 @@
 ﻿using System.Drawing;
-using System.Drawing.Drawing2D;
 
 namespace PBCodeTool.UI
 {
@@ -73,44 +72,10 @@ namespace PBCodeTool.UI
             var images = new Image[StyleColors.Length];
             for (int i = 0; i < StyleColors.Length; i++)
             {
-                images[i] = CreateSwatch(StyleColors[i]);
+                images[i] = ColorSwatch.Create(StyleColors[i]);
             }
 
             return images;
-        }
-
-        private static Image CreateSwatch(Color color)
-        {
-            var bitmap = new Bitmap(16, 16);
-            using (Graphics graphics = Graphics.FromImage(bitmap))
-            {
-                graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                graphics.Clear(Color.Transparent);
-
-                var bounds = new RectangleF(1.5f, 1.5f, 13f, 13f);
-                using (GraphicsPath path = VsPalette.RoundedRectangle(bounds, 3f))
-                {
-                    using (var brush = new SolidBrush(color))
-                    {
-                        graphics.FillPath(brush, path);
-                    }
-
-                    using (var pen = new Pen(Blend(color, Color.Black, 0.35f)))
-                    {
-                        graphics.DrawPath(pen, path);
-                    }
-                }
-            }
-
-            return bitmap;
-        }
-
-        private static Color Blend(Color color, Color target, float amount)
-        {
-            return Color.FromArgb(
-                (int)(color.R + (target.R - color.R) * amount),
-                (int)(color.G + (target.G - color.G) * amount),
-                (int)(color.B + (target.B - color.B) * amount));
         }
     }
 }

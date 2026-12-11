@@ -98,9 +98,11 @@ UI/VsPalette      Farben, ColorTable/Renderer, Icons, App-Icon
 | `PowerBuilder/PbSourceFile.cs` | 90 | Dateimodell, Bibliotheksname, relativer Pfad |
 | `PowerBuilder/PbFileIO.cs` | 62 | Kodierung erkennen/schreiben |
 | `UI/SourceExplorerPanel.cs` | 484 | Source Explorer |
-| `UI/EditorPanel.cs` | 895 | Code-Fenster, Funktions-Dropdown, Worthervorhebung, Marker, Speichern |
-| `UI/PbCodeEditor.cs` | 65 | Editor-Steuerelement mit Randspaltenklicks |
-| `UI/MarkerStyles.cs` | 116 | Markerfarben und Toolbar-Symbole |
+| `UI/EditorPanel.cs` | 1160 | Code-Fenster, Funktions-Dropdown, Worthervorhebung, Marker, Vorkommen-Markierungen, Speichern |
+| `UI/PbCodeEditor.cs` | 101 | Editor-Steuerelement mit Randspalten- und Rechtsklickbehandlung |
+| `UI/MarkerStyles.cs` | 81 | Markerfarben und Toolbar-Symbole |
+| `UI/HighlightStyles.cs` | 68 | Fünf Hintergrundfarben für Vorkommen-Markierungen |
+| `UI/ColorSwatch.cs` | 46 | Gemeinsame 16×16-Farbquadrate für Menüs/Toolbar |
 | `UI/VsPalette.cs` | 260 | Farben, Renderer, Typ-Icons, App-Icon |
 | `UI/PbSyntaxHighlighter.cs` | 87 | PowerScript-Highlighting |
 | `MainForm.cs` | 589 | Anwendungslogik des Hauptfensters |
@@ -236,8 +238,27 @@ also erhalten. Gelesen/geschrieben wird über `File.ReadAllBytes`/`WriteAllText`
   dem Mauszeiger (`[A-Za-z0-9_$#%]`, mindestens 2 Zeichen) und setzt einen
   eigenen `TextStyle` (`#C8EEC8`) auf alle Vorkommen im Dokument, unabhängig
   von Groß-/Kleinschreibung. Einfacher Klick oder Esc entfernt die Hervorhebung
-  wieder. Die Suche läuft über `string.IndexOf` mit fortgeschriebener
-  Zeile/Spalte (kein Regex über das Gesamtdokument), maximal 5.000 Treffer.
+  wieder. Die Suche läuft über `string.IndexOf`; die Trefferpositionen werden
+  über eine einmalig berechnete Zeilenanfang-Tabelle in Editorpositionen
+  umgerechnet (kein Regex über das Gesamtdokument), maximal 5.000 Treffer.
+* **Mehrfarbige Vorkommen-Markierungen** (Kontextmenü): Ein oder mehrere mit der
+  Maus ausgewählte Wörter (auch Ausdrücke wie `global type`) lassen sich über
+  Rechtsklick → *Alle Vorkommen markieren* → Farbe (Gelb, Rot, Grün, Hellblau,
+  Orange) dauerhaft hervorheben. Jede Farbe ist eine eigene `TextStyle`-Schicht
+  (`HighlightStyles`), sodass bis zu fünf Begriffe gleichzeitig farbig bleiben.
+  * Gesucht wird getrimmt, ohne Beachtung der Groß-/Kleinschreibung und als
+    ganzes Wort (Grenzprüfung nur, wenn der Begriff mit einem Wortzeichen
+    beginnt/endet), maximal 5.000 Treffer je Begriff.
+  * Ein Begriff hat genau eine Farbe: erneutes Markieren mit anderer Farbe
+    ersetzt den alten Eintrag. *Markierung entfernen* löscht den Begriff unter
+    dem Cursor bzw. die aktuelle Auswahl, *Alle Markierungen entfernen* räumt
+    alle fünf Schichten ab.
+  * Das Kontextmenü enthält zusätzlich Ausschneiden/Kopieren/Einfügen,
+    Rückgängig/Wiederholen und Alles auswählen; die Einträge werden beim Öffnen
+    passend freigeschaltet (Häkchen bei der aktiven Farbe). Ein Rechtsklick
+    innerhalb der Auswahl erhält sie, außerhalb setzt er den Cursor dorthin.
+  * Markierungen gelten je Dokument in der laufenden Sitzung (nicht persistiert,
+    wie die Marker).
 * **Marker**: Die FCTB-`Bookmarks` werden als farbige Punkte in der Randspalte
   gezeichnet; fünf Stile (`MarkerStyles`: Blau, Grün, Gold, Rot, Violett).
   * Klick in die linke Randspalte (`PbCodeEditor.WndProc` wertet
@@ -288,7 +309,7 @@ daraus wird das Untermenü *Datei → Zuletzt geöffnet* aufgebaut. Fehler beim
 Lesen/Schreiben werden ignoriert (nur `Debug.WriteLine`), damit die Anwendung
 nie an Einstellungen scheitert.
 
-### 5.10 Editor-Erweiterungen (`PbCodeEditor`, `MarkerStyles`)
+### 5.10 Editor-Erweiterungen (`PbCodeEditor`, `MarkerStyles`, `HighlightStyles`)
 
 * `PbCodeEditor` leitet von `FastColoredTextBox` ab und überschreibt `WndProc`.
   Klicks mit `x < LeftIndent` (Zeilennummern-/Markerrand) werden abgefangen,
@@ -296,9 +317,21 @@ nie an Einstellungen scheitert.
   Die Basis wird bewusst nicht aufgerufen, damit Cursor und Auswahl erhalten
   bleiben; `WM_LBUTTONDBLCLK` wird ignoriert, damit ein Doppelklick nur einmal
   umschaltet.
-* `MarkerStyles` kapselt die fünf Farben, die Anzeigenamen („Stil 2 · Grün“),
+* `WM_RBUTTONDOWN` wird ausgewertet, bevor das Kontextmenü öffnet: liegt der
+  Klick innerhalb der aktuellen Auswahl, bleibt sie unverändert (Grundlage für
+  „Alle Vorkommen markieren“); außerhalb wird der Cursor an die Klickstelle
+  gesetzt.
+* `MarkerStyles` kapselt die fünf Markerfarben, die Anzeigenamen („Stil 2 · Grün“),
   die Zuordnung Farbe → Stil und erzeugt die 16×16-Symbole für Toolbar und
-  Menü mit abgerundetem Rechteck (`VsPalette.RoundedRectangle`).
+  Menü.
+* `HighlightStyles` hält die fünf Hintergrundfarben für Vorkommen-Markierungen
+  (Gelb `#FFF3A3`, Rot `#FFC7CE`, Grün `#C6EFCE`, Hellblau `#D6E9FF`,
+  Orange `#FFDDB5`) und erzeugt daraus `TextStyle`-Schichten. Die
+  Hintergrundstile werden **vor** dem Syntax-Highlighter registriert, damit
+  deren Farben die Syntaxstile nicht überdecken (FCTB priorisiert den zuerst
+  registrierten Stil).
+* `ColorSwatch` erzeugt die abgerundeten 16×16-Farbquadrate
+  (`VsPalette.RoundedRectangle`) gemeinsam für Marker- und Markierungsmenüs.
 * Marker leben in der FCTB-eigenen `Bookmarks`-Sammlung. Dadurch zeichnet die
   Bibliothek die Punkte selbst im Rand und stellt `GotoNextBookmark` /
   `GotoPrevBookmark` bereit; ein eigener Zeilen-Sync ist nicht nötig.
@@ -402,14 +435,40 @@ Gemessen mit `n_sys_bp.sru` (2.516.674 Zeichen, 44.506 Zeilen):
 
 | Aktion | Dauer |
 | --- | ---: |
-| Worthervorhebung setzen (erster Durchlauf) | 87 ms |
-| Wort wechseln | 19 ms |
-| Hervorhebung aufheben | 10 ms |
-| Drei Marker setzen | 5 ms |
+| Worthervorhebung setzen (erster Durchlauf) | 170 ms |
+| Wort wechseln | 23 ms |
+| Hervorhebung aufheben | 9 ms |
+| Drei Marker setzen | 9 ms |
 
-Die ersten Render-Snapshots zeigten die grüne Wortmarkierung und die farbigen
-Markerpunkte (Blau, Grün, Gold) links neben den Zeilennummern; nach Erhöhung
-von `ReservedCountOfLineNumberChars` überlappen sie die Nummern nicht mehr.
+Die Render-Snapshots zeigen die grüne Wortmarkierung und die farbigen
+Markerpunkte (Blau, Grün, Gold) links neben den Zeilennummern; durch
+`ReservedCountOfLineNumberChars = 3` überlappen sie die Nummern nicht.
+
+### 7.5 Vorkommen-Markierungen (Kontextmenü)
+
+Dasselbe Testprogramm prüft die Markierungen über das echte Kontextmenü
+(`PerformClick` auf die Farb-Einträge) und per Reflexion auf den internen
+Zustand:
+
+```
+[OK] Kontextmenü: Untermenü mit 5 Farben
+[OK] Markieren: gelber Stil am ersten und zweiten Vorkommen
+[OK] Markieren: Stil nicht an fremder Stelle
+[OK] Markieren: zweiter Begriff in Rot, erste Farbe bleibt
+[OK] Markieren: dritter Begriff in Grün
+[OK] Kontextmenü: aktive Farbe angehakt
+[OK] Kontextmenü: „Markierung entfernen“ bei markiertem Begriff aktiv
+[OK] Markierung entfernen: gelber Stil weg, rot/grün bleiben
+[OK] Rechtsklick in Auswahl behält Auswahl, außerhalb setzt Cursor
+[OK] Alle Markierungen entfernen
+[OK] Kontextmenü: Markieren auf Leerzeile deaktiviert
+ERGEBNIS: OK
+```
+
+Die Bildschirmabzüge zeigen die fünf Farbquadrate im Untermenü, das Häkchen an
+der aktiven Farbe sowie drei gleichzeitig markierte Begriffe (Gelb, Rot, Grün)
+im Editor. Die Markierungssuche auf 2,5 MB nutzt dieselbe Zeilenanfang-Tabelle
+wie die Worthervorhebung und bleibt damit im zweistelligen Millisekundenbereich.
 
 ---
 
@@ -427,6 +486,9 @@ von `ReservedCountOfLineNumberChars` überlappen sie die Nummern nicht mehr.
 | Status „Zeile -, Spalte -“ nach dem Öffnen | `CaretLine`/`CaretColumn`-Properties + Update beim Tab-Wechsel und `OnShown` |
 | Schließen eines geänderten Tabs verwarf Änderungen | `FormClosing`-Abfrage je Dokument; beim Beenden der Anwendung wird doppelte Nachfrage per `_isClosing`-Flag vermieden |
 | Worthervorhebung per `Range.SetStyle(regex)` über das ganze Dokument dauerte 371–566 ms (2,5 MB) | Ersetzt durch `IndexOf`-Suche mit fortgeschriebener Zeile/Spalte und `Range.SetStyle` je Treffer → 87 ms, Wortwechsel 19 ms |
+| Markierungsfarben waren im Screenshot unsichtbar (nur Syntaxfarbe) | FCTB priorisiert den zuerst registrierten Stil: Markierungs- und Worthervorhebungsstile werden jetzt **vor** dem `PbSyntaxHighlighter` registriert (vorher wurden sie beim Laden nachträglich überschrieben) |
+| Erster Performancetest der Markierungssuche brauchte `PositionToPlace` je Treffer (541 ms) | Einmalige Zeilenanfang-Tabelle (`\n`-Offsets) und Umrechnung per Binär-/Linearsuche → 170 ms erster Durchlauf, 23 ms Wortwechsel |
+| `TextStyle`-Konstruktor: erster Parameter ist der Vordergrund | Markierungen nutzen `new TextStyle(null, backgroundBrush, …)`; vorher wurde versehentlich der Vordergrund eingefärbt |
 | `MouseDoubleClick` kam in automatisierten Klick-Tests nicht an | Zusätzlich `MouseDown` mit `e.Clicks >= 2` als Fallback; im echten Fenster greift weiterhin `MouseDoubleClick` |
 
 ---
@@ -438,9 +500,10 @@ von `ReservedCountOfLineNumberChars` überlappen sie die Nummern nicht mehr.
 * Filter arbeitet auf der flachen Dateiliste und ist auf 3.000 Treffer begrenzt.
 * Editor: Highlighting nur für den sichtbaren Bereich, ab 512 KB abgeschaltet;
   Parsing ab 4 MB abgeschaltet; Nachfrage über 8 MB.
-* Worthervorhebung: Text-Snapshot wird zwischengespeichert und bei
-  `TextChanged` verworfen; Suche linear mit `IndexOf` statt Regex über das
-  Gesamtdokument; Abbruch nach 5.000 Treffern.
+* Worthervorhebung und Vorkommen-Markierungen: Text-Snapshot und
+  Zeilenanfänge werden zwischengespeichert und bei `TextChanged` verworfen;
+  Suche linear mit `IndexOf` statt Regex über das Gesamtdokument; Abbruch nach
+  5.000 Treffern.
 * Parser: kompilierte Regexe, lineare Prüfung mit frühem `continue`,
   keine Objekterzeugung für nicht passende Zeilen.
 
@@ -464,6 +527,12 @@ von `ReservedCountOfLineNumberChars` überlappen sie die Nummern nicht mehr.
 8. **Worthervorhebung** findet nur ganze Wörter (keine Teilwörter) und ist auf
    5.000 Treffer begrenzt; sie folgt Änderungen am Text nicht automatisch
    (beim Klick/Doppelklick wird sie neu berechnet).
+9. **Vorkommen-Markierungen** gelten ebenfalls nur je Dokument/Sitzung und
+   werden nicht in der Datei gespeichert. Nach Textänderungen kann die
+   Markierung stellenweise verschwinden (FCTB verwirft Stile im geänderten
+   Bereich); der Eintrag bleibt aber im Menü löschbar. Markierter Text wird
+   auf dem farbigen Hintergrund in der Standardfarbe gezeichnet (die
+   Syntaxfarbe wird dabei überdeckt).
 
 ---
 
@@ -481,6 +550,10 @@ von `ReservedCountOfLineNumberChars` überlappen sie die Nummern nicht mehr.
    auf). Klick in die Randspalte setzt einen farbigen Marker; die Farbe wählt
    man über den Pfeil der Schaltfläche „Marker“ in der Toolbar. F2/Shift+F2
    springen zwischen Markern, Ctrl+Shift+F2 entfernt alle.
+7. Ein oder mehrere Wörter mit der Maus auswählen, rechtsklicken →
+   *Alle Vorkommen markieren* → Farbe (Gelb/Rot/Grün/Hellblau/Orange). Mit
+   *Markierung entfernen* verschwindet der Begriff unter dem Cursor bzw. die
+   aktuelle Auswahl, mit *Alle Markierungen entfernen* alle farbigen Stellen.
 
 Build:
 
@@ -510,3 +583,6 @@ msbuild PBCodeTool\PBCodeTool.csproj /p:Configuration=Release
    Sitzungs-Wiederherstellung.
 8. **Marker merken**: Marker je Datei (z. B. in einer `.pbtool`-Datei neben dem
    Projekt) speichern und beim Öffnen wiederherstellen.
+9. **Farbige Markierungen ausbauen**: Markierungen nach Textänderungen
+   automatisch nachziehen (bei `TextChanged` neu anwenden), optional eine
+   Legende/Liste der aktiven Markierungen und einstellbare Farben.
