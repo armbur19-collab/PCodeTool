@@ -14,7 +14,10 @@ abkoppelbar) und Dokumente mit Tabs.
 * **Source Explorer** (links angedockt)
   * Baum aller `.sr*`-Quelldateien, gruppiert nach Verzeichnis/Bibliothek
   * Icons je Objektart (W=Window, U=UserObject, F=Function, S=Structure, M=Menu, D=DataWindow, ...)
-  * Filterfeld (Name oder Pfad), Kontextmenü (Öffnen, Pfad kopieren, Im Explorer zeigen)
+  * Filterfeld (Name oder Pfad), umschaltbare **Regex-Suche** (Button „*“
+    rechts im Suchfeld); Treffer erscheinen als Baum unter ihren
+    Verzeichnis-Elternknoten (automatisch aufgeklappt)
+  * Kontextmenü (Öffnen, Pfad kopieren, Im Explorer zeigen)
   * Einzelklick auf eine Datei öffnet sie im Code-Fenster
 * **Code-Fenster** (Dokument-Tab)
   * Editor mit Zeilennummern, Syntaxhervorhebung für PowerScript

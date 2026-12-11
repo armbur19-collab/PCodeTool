@@ -97,7 +97,7 @@ UI/VsPalette      Farben, ColorTable/Renderer, Icons, App-Icon
 | `PowerBuilder/PbSourceKind.cs` | 98 | Typ-Enum, Endungs-Mapping, Anzeigenamen, Icon-Kürzel |
 | `PowerBuilder/PbSourceFile.cs` | 90 | Dateimodell, Bibliotheksname, relativer Pfad |
 | `PowerBuilder/PbFileIO.cs` | 62 | Kodierung erkennen/schreiben |
-| `UI/SourceExplorerPanel.cs` | 484 | Source Explorer |
+| `UI/SourceExplorerPanel.cs` | 597 | Source Explorer (inkl. Regex-Filter und Verzeichnisbaum der Treffer) |
 | `UI/EditorPanel.cs` | 1160 | Code-Fenster, Funktions-Dropdown, Worthervorhebung, Marker, Vorkommen-Markierungen, Speichern |
 | `UI/PbCodeEditor.cs` | 101 | Editor-Steuerelement mit Randspalten- und Rechtsklickbehandlung |
 | `UI/MarkerStyles.cs` | 81 | Markerfarben und Toolbar-Symbole |
@@ -205,8 +205,20 @@ also erhalten. Gelesen/geschrieben wird über `File.ReadAllBytes`/`WriteAllText`
   `HideOnClose = true`, also Schließen = Ausblenden, wieder über *Ansicht*).
 * Aufbau: Toolbar („Aktualisieren“, „Zuklappen“) → Filterzeile → `TreeView`.
 * Filterfeld mit Cue-Banner („Nach Dateiname oder Pfad filtern…“, via
-  `EM_SETCUEBANNER`); bei Eingabe wird eine flache Trefferliste aufgebaut
-  (max. 3.000 Treffer), sonst der Verzeichnisbaum.
+  `EM_SETCUEBANNER`); bei Eingabe wird eine Trefferliste aufgebaut (max.
+  3.000 Treffer, gezählt werden alle, angezeigt die ersten 3.000), sonst der
+  Verzeichnisbaum.
+* **Regex-Umschalter**: Kleiner Button „*“ rechts im Suchfeld schaltet
+  reguläre Ausdrücke an/ab (aktiv: Akzentblau mit weißem Stern, Tooltip
+  erklärt den Zustand). Im Regex-Modus wird der Filter als `Regex`
+  (IgnoreCase) auf den relativen Pfad angewendet; ungültige Muster meldet
+  die Wurzelzeile als „ungültiger regulärer Ausdruck“, ohne abzustürzen.
+  Der Cue-Banner wechselt mit dem Modus.
+* **Treffer als Baum**: Die Trefferliste nutzt denselben Verzeichnisbaum wie
+  die Normalansicht – Dateien in einem Verzeichnis sind Kindknoten des
+  Verzeichnisknotens (Parent-Verzeichnisse verschachtelt). Nach dem Filtern
+  werden alle Verzeichnisknoten automatisch aufgeklappt, damit die Treffer
+  sichtbar bleiben.
 * Baum: Wurzelknoten „&lt;Projekt&gt; (n Dateien)“, darunter Verzeichnisse und
   Dateien; Ordner vor Dateien, jeweils alphabetisch (`TreeViewNodeSorter`).
 * Icons werden zur Laufzeit gezeichnet: farbiges Kürzel je Objektart
@@ -470,6 +482,27 @@ der aktiven Farbe sowie drei gleichzeitig markierte Begriffe (Gelb, Rot, Grün)
 im Editor. Die Markierungssuche auf 2,5 MB nutzt dieselbe Zeilenanfang-Tabelle
 wie die Worthervorhebung und bleibt damit im zweistelligen Millisekundenbereich.
 
+### 7.6 Source-Explorer-Suche (Regex und Verzeichnisbaum)
+
+Eigenes In-Process-Testprogramm (`SearchTest`), das den Explorer über Reflexion
+steuert und den Baum prüft:
+
+```
+[OK] Regex-Button vorhanden -> *
+[OK] Regex-Modus initial aus
+[OK] Textsuche findet Treffer -> 23 Treffer für "abgang"
+[OK] Treffer als Verzeichnisbaum
+[OK] Regex-Modus an (Button in Akzentfarbe)
+[OK] Regex \.srw$ findet Treffer -> 3.000 von 3.668 Treffern
+[OK] Alle Treffer enden auf .srw
+[OK] Exakte Regex: 1 Treffer
+[OK] Parent = winevhw.pbl -> pbls > winevn > winevhw.pbl > w_abgang.srw
+[OK] Ungültige Regex wird gemeldet
+[OK] Keine Treffer gemeldet
+[OK] Textsuche nach Ausschalten der Regex funktioniert erneut
+ERGEBNIS: OK
+```
+
 ---
 
 ## 8. Beim Bauen gefundene und behobene Probleme
@@ -541,7 +574,9 @@ wie die Worthervorhebung und bleibt damit im zweistelligen Millisekundenbereich.
 1. `PBCodeTool\bin\Debug\PBCodeTool.exe` starten.
 2. *Datei → Projektdatei öffnen* auf `…\winev.pbsln` (oder auf den
    `pbls`-Ordner / eine `.pbproj`) – alternativ Ordner/Datei ins Fenster ziehen.
-3. Im **Source Explorer** Datei anklicken → sie erscheint als Tab.
+3. Im **Source Explorer** Datei anklicken → sie erscheint als Tab. Im
+   Suchfeld kann der Button „*“ reguläre Ausdrücke aktivieren; Treffer werden
+   als Baum mit Verzeichnis-Elternknoten angezeigt (automatisch aufgeklappt).
 4. Oben im Code-Fenster im Dropdown **Funktion** eine Funktion/ein Event
    wählen → Cursor springt zur Definition.
 5. *Extras → Suchen/Ersetzen/Gehe zu Zeile* oder Ctrl+F/Ctrl+H/Ctrl+G;

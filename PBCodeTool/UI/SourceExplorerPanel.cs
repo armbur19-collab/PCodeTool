@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using PBCodeTool.PowerBuilder;
 using WeifenLuo.WinFormsUI.Docking;
@@ -31,9 +32,12 @@ namespace PBCodeTool.UI
         private readonly TreeView _tree;
         private readonly ToolStrip _toolStrip;
         private readonly TextBox _filterBox;
+        private readonly Button _regexButton;
+        private readonly ToolTip _toolTip;
         private readonly Panel _filterPanel;
         private readonly SourceIconList _icons;
         private PbProject _project;
+        private bool _regexMode;
 
         public SourceExplorerPanel()
         {
@@ -77,6 +81,24 @@ namespace PBCodeTool.UI
             };
             _filterBox.TextChanged += FilterChanged;
 
+            // Kleiner Umschalter "*" rechts im Suchfeld: reguläre Ausdrücke an/aus.
+            _regexButton = new Button
+            {
+                Dock = DockStyle.Right,
+                Width = 26,
+                Text = "*",
+                Font = new Font("Segoe UI", 12F, FontStyle.Bold),
+                FlatStyle = FlatStyle.Flat,
+                TabStop = false
+            };
+            _regexButton.FlatAppearance.BorderColor = VsPalette.Border;
+            _regexButton.FlatAppearance.MouseOverBackColor = VsPalette.Hover;
+            _regexButton.FlatAppearance.MouseDownBackColor = VsPalette.Pressed;
+            _regexButton.Click += RegexButtonClicked;
+
+            _toolTip = new ToolTip();
+            _toolTip.SetToolTip(_regexButton, string.Empty);
+
             _filterPanel = new Panel
             {
                 Dock = DockStyle.Top,
@@ -85,6 +107,8 @@ namespace PBCodeTool.UI
                 BackColor = VsPalette.Window
             };
             _filterPanel.Controls.Add(_filterBox);
+            _filterPanel.Controls.Add(_regexButton);
+            UpdateRegexButton();
 
             _toolStrip = new ToolStrip
             {
@@ -168,6 +192,15 @@ namespace PBCodeTool.UI
                 _tree.Nodes.Add(root);
                 _tree.Sort();
                 root.Expand();
+
+                // Trefferlisten direkt sichtbar machen: Verzeichnisknoten aufklappen.
+                if (filter.Length > 0)
+                {
+                    foreach (TreeNode directory in root.Nodes)
+                    {
+                        ExpandDirectories(directory);
+                    }
+                }
             }
             finally
             {
@@ -195,8 +228,29 @@ namespace PBCodeTool.UI
         {
             if (_filterBox.IsHandleCreated)
             {
-                SendMessage(_filterBox.Handle, EmSetCueBanner, (IntPtr)1, "Nach Dateiname oder Pfad filtern...");
+                string text = _regexMode
+                    ? "Regex-Muster auf Dateiname oder Pfad anwenden..."
+                    : "Nach Dateiname oder Pfad filtern...";
+                SendMessage(_filterBox.Handle, EmSetCueBanner, (IntPtr)1, text);
             }
+        }
+
+        private void RegexButtonClicked(object sender, EventArgs e)
+        {
+            _regexMode = !_regexMode;
+            UpdateRegexButton();
+            SetCueBanner();
+            Rebuild();
+        }
+
+        private void UpdateRegexButton()
+        {
+            _regexButton.BackColor = _regexMode ? VsPalette.Accent : VsPalette.Window;
+            _regexButton.ForeColor = _regexMode ? Color.White : VsPalette.MutedText;
+            _regexButton.FlatAppearance.BorderColor = _regexMode ? VsPalette.Accent : VsPalette.Border;
+            _toolTip.SetToolTip(_regexButton, _regexMode
+                ? "Regex-Suche ist AKTIV – klicken zum Ausschalten"
+                : "Regex-Suche inaktiv – klicken, um nach regulären Ausdrücken zu suchen");
         }
 
         private void ShowPlaceholder()
@@ -206,6 +260,20 @@ namespace PBCodeTool.UI
                 ForeColor = VsPalette.MutedText
             };
             _tree.Nodes.Add(placeholder);
+        }
+
+        private static void ExpandDirectories(TreeNode node)
+        {
+            if (node.Tag != null)
+            {
+                return;
+            }
+
+            node.Expand();
+            foreach (TreeNode child in node.Nodes)
+            {
+                ExpandDirectories(child);
+            }
         }
 
         private void BuildFolderTree(TreeNode root, IEnumerable<PbSourceFile> files)
@@ -252,30 +320,75 @@ namespace PBCodeTool.UI
 
         private void BuildFilteredList(TreeNode root, IEnumerable<PbSourceFile> files, string filter)
         {
-            int count = 0;
+            // TrefferPredicate: Textsuche oder Regex, je nach Modus des "*" Buttons.
+            Func<string, bool> predicate;
+            if (_regexMode)
+            {
+                Regex regex;
+                try
+                {
+                    regex = new Regex(filter, RegexOptions.IgnoreCase);
+                }
+                catch (ArgumentException)
+                {
+                    root.Text = string.Format("{0}   (ungültiger regulärer Ausdruck)", _project.Name);
+                    root.Nodes.Add(new TreeNode("... der eingegebene Ausdruck ist keine gültige Regex.")
+                    {
+                        ForeColor = VsPalette.MutedText
+                    });
+                    return;
+                }
+
+                predicate = delegate(string value) { return regex.IsMatch(value); };
+            }
+            else
+            {
+                predicate = delegate(string value)
+                {
+                    return value.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
+                };
+            }
+
+            var hits = new List<PbSourceFile>();
+            int total = 0;
             foreach (PbSourceFile file in files)
             {
-                if (file.RelativePath.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0)
+                if (!predicate(file.RelativePath))
                 {
                     continue;
                 }
 
-                if (count >= MaxFilterResults)
+                total++;
+                if (hits.Count < MaxFilterResults)
                 {
-                    root.Nodes.Add(new TreeNode("... weitere Treffer werden nicht angezeigt.")
-                    {
-                        ForeColor = VsPalette.MutedText
-                    });
-                    break;
+                    hits.Add(file);
                 }
-
-                TreeNode node = CreateFileNode(file);
-                node.ToolTipText = file.RelativePath;
-                root.Nodes.Add(node);
-                count++;
             }
 
-            root.Text = string.Format("{0}   ({1:N0} Treffer für \"{2}\")", _project.Name, count, filter);
+            if (total == 0)
+            {
+                root.Text = string.Format("{0}   (0 Treffer für \"{1}\")", _project.Name, filter);
+                root.Nodes.Add(new TreeNode("... keine Treffer.")
+                {
+                    ForeColor = VsPalette.MutedText
+                });
+                return;
+            }
+
+            // Treffer wie im normalen Baum gruppieren: Verzeichnis → Kindknoten.
+            BuildFolderTree(root, hits);
+
+            root.Text = total > MaxFilterResults
+                ? string.Format("{0}   ({1:N0} von {2:N0} Treffern für \"{3}\")", _project.Name, hits.Count, total, filter)
+                : string.Format("{0}   ({1:N0} Treffer für \"{2}\")", _project.Name, total, filter);
+
+            if (total > MaxFilterResults)
+            {
+                root.Nodes.Add(new TreeNode(string.Format("... weitere {0:N0} Treffer werden nicht angezeigt.", total - MaxFilterResults))
+                {
+                    ForeColor = VsPalette.MutedText
+                });
+            }
         }
 
         private TreeNode CreateFileNode(PbSourceFile file)
