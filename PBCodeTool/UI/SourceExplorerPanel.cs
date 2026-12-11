@@ -67,7 +67,7 @@ namespace PBCodeTool.UI
                 ShowLines = false,
                 ShowPlusMinus = true,
                 ShowRootLines = true,
-                ItemHeight = 22,
+                ItemHeight = 25,
                 Font = new Font("Segoe UI", 9F),
                 BackColor = VsPalette.Surface,
                 ForeColor = VsPalette.Text,
@@ -330,7 +330,7 @@ namespace PBCodeTool.UI
             var chip = new Button
             {
                 Width = 24,
-                Height = 20,
+                Height = 24,
                 Margin = new Padding(0, 0, 1, 0),
                 FlatStyle = FlatStyle.Flat,
                 Font = new Font("Segoe UI", 8.25F, FontStyle.Bold),
@@ -362,7 +362,7 @@ namespace PBCodeTool.UI
             var chip = new Button
             {
                 Width = 36,
-                Height = 20,
+                Height = 24,
                 Margin = new Padding(3, 0, 1, 0),
                 FlatStyle = FlatStyle.Flat,
                 Font = new Font("Segoe UI", 8.25F),
