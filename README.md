@@ -18,13 +18,20 @@ abkoppelbar) und Dokumente mit Tabs.
   * Einzelklick auf eine Datei öffnet sie im Code-Fenster
 * **Code-Fenster** (Dokument-Tab)
   * Editor mit Zeilennummern, Syntaxhervorhebung für PowerScript
+  * **Doppelklick auf ein Wort** hebt alle Vorkommen im Dokument mit grünem
+    Hintergrund hervor (Groß-/Kleinschreibung egal); einfacher Klick oder Esc
+    hebt die Hervorhebung wieder auf
+  * **Marker** (Lesezeichen) in fünf Farben: Klick in die linke Randspalte oder
+    Ctrl+F2 setzt/entfernt einen Marker, F2/Shift+F2 springen zum nächsten/vorherigen,
+    Ctrl+Shift+F2 entfernt alle; die Farbe wird über die Schaltfläche „Marker“
+    in der Toolbar gewählt
   * **Dropdown "Funktion" am oberen Rand**: listet alle Funktionen, Subroutinen und Events
     der Datei mit Zeilennummer; Auswahl springt zur Definition. Beim Bewegen des Cursors
     wird automatisch das umschließende Member angezeigt.
   * Suchen/Ersetzen/Gehe zu Zeile (Ctrl+F / Ctrl+H / Ctrl+G), Speichern (Ctrl+S)
   * Kodierung wird beim Lesen erkannt und beim Speichern beibehalten (UTF-8 mit/ohne BOM, Windows-1252)
 * **Menüs**: Datei (Öffnen, Zuletzt geöffnet, Speichern), Ansicht (Source Explorer, Layout
-  zurücksetzen), Extras (Suchen, Ersetzen, Gehe zu Zeile), Hilfe
+  zurücksetzen), Extras (Suchen, Ersetzen, Gehe zu Zeile, Marker), Hilfe
 
 ## Voraussetzungen
 
@@ -63,7 +70,9 @@ PBCodeTool/
     PbFileIO.cs                        Kodierungserkennung beim Lesen/Schreiben
   UI/
     SourceExplorerPanel.cs             Source Explorer (DockContent)
-    EditorPanel.cs                     Code-Fenster mit Funktions-Dropdown (DockContent)
+    EditorPanel.cs                     Code-Fenster mit Funktions-Dropdown und Markern (DockContent)
+    PbCodeEditor.cs                    FastColoredTextBox mit Klickauswertung in der Randspalte
+    MarkerStyles.cs                    Markerfarben und Toolbar-Symbole
     PbSyntaxHighlighter.cs             Syntaxhervorhebung für PowerScript
     VsPalette.cs                       Farben, Renderer, Icons
 ```
@@ -73,5 +82,6 @@ PBCodeTool/
 * Binäre `.pbl`-Bibliotheken werden nicht direkt gelesen – benötigt werden exportierte
   Quellen (die PB-"unversioned source"-Verzeichnisse mit `.pbl`-Ordnern funktionieren).
 * Das Fensterlayout wird noch nicht gespeichert.
+* Marker werden nicht mit der Datei gespeichert; sie gelten nur für die geöffnete Sitzung.
 * Geplant: Objekt-Explorer, Navigation "Gehe zur Definition" über Dateigrenzen,
   Suche über das gesamte Projekt, Layout-Persistenz.

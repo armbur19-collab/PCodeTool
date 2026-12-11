@@ -74,8 +74,8 @@ MainForm (Menü, DockPanel, Statusleiste, Dokumentverwaltung)
  ├─ SourceExplorerPanel : DockContent        (Tool-Fenster, links)
  │    └─ TreeView + Filterzeile + Toolbar
  └─ EditorPanel : DockContent                (Dokument-Tab)
-      ├─ ToolStripComboBox „Funktion“        (Navigation)
-      └─ FastColoredTextBox + PbSyntaxHighlighter
+      ├─ ToolStrip: „Funktion“-Dropdown, Marker-Schaltfläche, Infozeile
+      └─ PbCodeEditor (FastColoredTextBox) + PbSyntaxHighlighter
 
 PowerBuilder/  (UI-unabhängig, wiederverwendbar)
   PbProject      Projekt öffnen + Verzeichnis scannen
@@ -98,11 +98,13 @@ UI/VsPalette      Farben, ColorTable/Renderer, Icons, App-Icon
 | `PowerBuilder/PbSourceFile.cs` | 90 | Dateimodell, Bibliotheksname, relativer Pfad |
 | `PowerBuilder/PbFileIO.cs` | 62 | Kodierung erkennen/schreiben |
 | `UI/SourceExplorerPanel.cs` | 484 | Source Explorer |
-| `UI/EditorPanel.cs` | 431 | Code-Fenster, Funktions-Dropdown, Speichern |
+| `UI/EditorPanel.cs` | 895 | Code-Fenster, Funktions-Dropdown, Worthervorhebung, Marker, Speichern |
+| `UI/PbCodeEditor.cs` | 65 | Editor-Steuerelement mit Randspaltenklicks |
+| `UI/MarkerStyles.cs` | 116 | Markerfarben und Toolbar-Symbole |
 | `UI/VsPalette.cs` | 260 | Farben, Renderer, Typ-Icons, App-Icon |
 | `UI/PbSyntaxHighlighter.cs` | 87 | PowerScript-Highlighting |
-| `MainForm.cs` | 580 | Anwendungslogik des Hauptfensters |
-| `MainForm.Designer.cs` | 289 | Menü-/Status-/Dock-Layout (designerfähig) |
+| `MainForm.cs` | 589 | Anwendungslogik des Hauptfensters |
+| `MainForm.Designer.cs` | 342 | Menü-/Status-/Dock-Layout (designerfähig) |
 | `AppSettings.cs` | 95 | Recent-Liste |
 | `Program.cs` | 43 | Einstieg, Startparameter, globales Fehler-Handling |
 
@@ -175,7 +177,8 @@ also erhalten. Gelesen/geschrieben wird über `File.ReadAllBytes`/`WriteAllText`
     Einzelne Quelldatei öffnen…, Speichern (Ctrl+S),
     Alle speichern (Ctrl+Shift+S), Zuletzt geöffnet, Beenden
   * *Ansicht*: Source Explorer (F4), Fensterlayout zurücksetzen
-  * *Extras*: Suchen… (Ctrl+F), Ersetzen… (Ctrl+H), Gehe zu Zeile… (Ctrl+G)
+  * *Extras*: Suchen… (Ctrl+F), Ersetzen… (Ctrl+H), Gehe zu Zeile… (Ctrl+G),
+    Marker (setzen/entfernen, nächster/vorheriger, alle entfernen)
   * *Hilfe*: Über PBCodeTool… (zeigt Version und aktuelles Projekt)
 * **Docking**: `Theme = VS2015LightTheme`, Dokument-Tabs oben,
   linke Spalte 340 px; Source Explorer wird beim Öffnen eines Projekts
@@ -227,7 +230,26 @@ also erhalten. Gelesen/geschrieben wird über `File.ReadAllBytes`/`WriteAllText`
     Dropdown aktualisiert; zusätzlich manuell über „Neu analysieren“.
 * **Editor**: Consolas 10,5 pt, Zeilennummern (`#2B91AF`), Selektion `#ADD6FF`,
   `HighlightingRangeType.VisibleRange` (nur sichtbarer Bereich wird
-  hervorgehoben), keine Zeilenumbrüche.
+  hervorgehoben), keine Zeilenumbrüche. `ReservedCountOfLineNumberChars = 3`
+  schafft links Platz für die Markersymbole.
+* **Worthervorhebung**: Doppelklick ermittelt über `PointToPlace` das Wort unter
+  dem Mauszeiger (`[A-Za-z0-9_$#%]`, mindestens 2 Zeichen) und setzt einen
+  eigenen `TextStyle` (`#C8EEC8`) auf alle Vorkommen im Dokument, unabhängig
+  von Groß-/Kleinschreibung. Einfacher Klick oder Esc entfernt die Hervorhebung
+  wieder. Die Suche läuft über `string.IndexOf` mit fortgeschriebener
+  Zeile/Spalte (kein Regex über das Gesamtdokument), maximal 5.000 Treffer.
+* **Marker**: Die FCTB-`Bookmarks` werden als farbige Punkte in der Randspalte
+  gezeichnet; fünf Stile (`MarkerStyles`: Blau, Grün, Gold, Rot, Violett).
+  * Klick in die linke Randspalte (`PbCodeEditor.WndProc` wertet
+    `WM_LBUTTONDOWN` aus, ohne die Basis aufzurufen) setzt/entfernt einen Marker,
+    ohne Cursor oder Auswahl zu verschieben. Doppelklick schaltet nur einmal.
+  * Toolbar-Schaltfläche „Marker (n)“: Klick setzt/entfernt in der Cursorzeile,
+    Dropdown wählt den aktiven Stil (mit farbigen 16×16-Symbolen), zeigt
+    „Marker entfernen“, „Alle Marker entfernen“ sowie die Navigation.
+  * Tastatur: Ctrl+F2 setzen/entfernen, Ctrl+Shift+F2 alle entfernen,
+    F2/Shift+F2 nächster/vorheriger Marker (auch als Menü *Extras → Marker*).
+  * Setzen auf einer bereits markierten Zeile mit anderem Stil ersetzt den
+    Marker; gleicher Stil entfernt ihn.
 * **Grenzen** (Performance-Schutz): Highlighting erst bis 512 KB,
   Parsing bis 4 MB, Nachfrage beim Öffnen über 8 MB.
 * **Speichern**: Ctrl+S über Menü und direkt im Editor; Tab-Titel erhält ein
@@ -265,6 +287,21 @@ Zuletzt geöffnete Projekte (max. 10) werden in
 daraus wird das Untermenü *Datei → Zuletzt geöffnet* aufgebaut. Fehler beim
 Lesen/Schreiben werden ignoriert (nur `Debug.WriteLine`), damit die Anwendung
 nie an Einstellungen scheitert.
+
+### 5.10 Editor-Erweiterungen (`PbCodeEditor`, `MarkerStyles`)
+
+* `PbCodeEditor` leitet von `FastColoredTextBox` ab und überschreibt `WndProc`.
+  Klicks mit `x < LeftIndent` (Zeilennummern-/Markerrand) werden abgefangen,
+  in eine Zeile umgerechnet und über das Ereignis `GutterClicked` gemeldet.
+  Die Basis wird bewusst nicht aufgerufen, damit Cursor und Auswahl erhalten
+  bleiben; `WM_LBUTTONDBLCLK` wird ignoriert, damit ein Doppelklick nur einmal
+  umschaltet.
+* `MarkerStyles` kapselt die fünf Farben, die Anzeigenamen („Stil 2 · Grün“),
+  die Zuordnung Farbe → Stil und erzeugt die 16×16-Symbole für Toolbar und
+  Menü mit abgerundetem Rechteck (`VsPalette.RoundedRectangle`).
+* Marker leben in der FCTB-eigenen `Bookmarks`-Sammlung. Dadurch zeichnet die
+  Bibliothek die Punkte selbst im Rand und stellt `GotoNextBookmark` /
+  `GotoPrevBookmark` bereit; ein eigener Zeilen-Sync ist nicht nötig.
 
 ---
 
@@ -338,6 +375,42 @@ Drag & Drop, sowie das Speichern gegen echte Projektdateien (bewusst
 unterlassen, um keine WinEV-Quellen zu verändern – der Pfad ist identisch zum
 Lesen, nur `WriteAllText` mit erkannter Kodierung).
 
+### 7.4 Editor-Erweiterungen (Worthervorhebung und Marker)
+
+Eigenes In-Process-Testprogramm gegen `w_abgang.srw`; Klicks werden per
+`SendMessage` (`WM_LBUTTONDOWN`/`WM_LBUTTONDBLCLK`) in das Editorfenster
+geschickt, Tastenkürzel über `ProcessCmdKey`:
+
+```
+[OK] Doppelklick setzt Worthervorhebung -> w_sys_dw_update_winevh
+[OK] Stil an erster Stelle
+[OK] Stil an zweiter Stelle (anderes Vorkommen)
+[OK] Kein Stil an unpassender Stelle
+[OK] Klick hebt Hervorhebung auf
+[OK] Randspaltenklick setzt Marker -> 1 (Zeile 5)
+[OK] Randspaltenklick verschiebt Cursor nicht
+[OK] Zweiter Klick entfernt Marker
+[OK] Drei Marker gesetzt, drei verschiedene Farben
+[OK] Stilwechsel ersetzt Marker (neue Farbe)
+[OK] F2/Shift+F2 werden behandelt und springen zum Marker
+[OK] Ctrl+Shift+F2 entfernt alle Marker
+[OK] Ctrl+F2 setzt Marker an der Cursorzeile
+ERGEBNIS: OK
+```
+
+Gemessen mit `n_sys_bp.sru` (2.516.674 Zeichen, 44.506 Zeilen):
+
+| Aktion | Dauer |
+| --- | ---: |
+| Worthervorhebung setzen (erster Durchlauf) | 87 ms |
+| Wort wechseln | 19 ms |
+| Hervorhebung aufheben | 10 ms |
+| Drei Marker setzen | 5 ms |
+
+Die ersten Render-Snapshots zeigten die grüne Wortmarkierung und die farbigen
+Markerpunkte (Blau, Grün, Gold) links neben den Zeilennummern; nach Erhöhung
+von `ReservedCountOfLineNumberChars` überlappen sie die Nummern nicht mehr.
+
 ---
 
 ## 8. Beim Bauen gefundene und behobene Probleme
@@ -353,6 +426,8 @@ Lesen, nur `WriteAllText` mit erkannter Kodierung).
 | Explorer-Toolbar zu eng (Filterfeld + 2 Buttons) | Filter als eigene Zeile unter der Toolbar, Buttons „Aktualisieren“/„Zuklappen“ |
 | Status „Zeile -, Spalte -“ nach dem Öffnen | `CaretLine`/`CaretColumn`-Properties + Update beim Tab-Wechsel und `OnShown` |
 | Schließen eines geänderten Tabs verwarf Änderungen | `FormClosing`-Abfrage je Dokument; beim Beenden der Anwendung wird doppelte Nachfrage per `_isClosing`-Flag vermieden |
+| Worthervorhebung per `Range.SetStyle(regex)` über das ganze Dokument dauerte 371–566 ms (2,5 MB) | Ersetzt durch `IndexOf`-Suche mit fortgeschriebener Zeile/Spalte und `Range.SetStyle` je Treffer → 87 ms, Wortwechsel 19 ms |
+| `MouseDoubleClick` kam in automatisierten Klick-Tests nicht an | Zusätzlich `MouseDown` mit `e.Clicks >= 2` als Fallback; im echten Fenster greift weiterhin `MouseDoubleClick` |
 
 ---
 
@@ -363,6 +438,9 @@ Lesen, nur `WriteAllText` mit erkannter Kodierung).
 * Filter arbeitet auf der flachen Dateiliste und ist auf 3.000 Treffer begrenzt.
 * Editor: Highlighting nur für den sichtbaren Bereich, ab 512 KB abgeschaltet;
   Parsing ab 4 MB abgeschaltet; Nachfrage über 8 MB.
+* Worthervorhebung: Text-Snapshot wird zwischengespeichert und bei
+  `TextChanged` verworfen; Suche linear mit `IndexOf` statt Regex über das
+  Gesamtdokument; Abbruch nach 5.000 Treffern.
 * Parser: kompilierte Regexe, lineare Prüfung mit frühem `continue`,
   keine Objekterzeugung für nicht passende Zeilen.
 
@@ -381,6 +459,11 @@ Lesen, nur `WriteAllText` mit erkannter Kodierung).
    analysiert (Funktionsliste bleibt dort leer).
 6. **Speichern** ist implementiert, aber nicht gegen echte Projektdateien
    verifiziert (siehe 7.3).
+7. **Marker werden nicht persistiert.** Sie gelten nur für das geöffnete
+   Dokument in der laufenden Sitzung; ein erneutes Öffnen startet ohne Marker.
+8. **Worthervorhebung** findet nur ganze Wörter (keine Teilwörter) und ist auf
+   5.000 Treffer begrenzt; sie folgt Änderungen am Text nicht automatisch
+   (beim Klick/Doppelklick wird sie neu berechnet).
 
 ---
 
@@ -394,6 +477,10 @@ Lesen, nur `WriteAllText` mit erkannter Kodierung).
    wählen → Cursor springt zur Definition.
 5. *Extras → Suchen/Ersetzen/Gehe zu Zeile* oder Ctrl+F/Ctrl+H/Ctrl+G;
    Ctrl+S speichert die aktive Datei.
+6. Doppelklick auf ein Wort hebt alle Vorkommen hervor (Esc oder Klick hebt
+   auf). Klick in die Randspalte setzt einen farbigen Marker; die Farbe wählt
+   man über den Pfeil der Schaltfläche „Marker“ in der Toolbar. F2/Shift+F2
+   springen zwischen Markern, Ctrl+Shift+F2 entfernt alle.
 
 Build:
 
@@ -421,3 +508,5 @@ msbuild PBCodeTool\PBCodeTool.csproj /p:Configuration=Release
 7. **Feinschliff**: Merken der zuletzt geöffneten Datei je Projekt,
    „Alle zuklappen/aufklappen“ im Baum, Sprungziel mittig zentrieren,
    Sitzungs-Wiederherstellung.
+8. **Marker merken**: Marker je Datei (z. B. in einer `.pbtool`-Datei neben dem
+   Projekt) speichern und beim Öffnen wiederherstellen.

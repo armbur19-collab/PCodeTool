@@ -73,6 +73,8 @@
     <Compile Include="PowerBuilder\PbSourceKind.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="UI\EditorPanel.cs" />
+    <Compile Include="UI\MarkerStyles.cs" />
+    <Compile Include="UI\PbCodeEditor.cs" />
     <Compile Include="UI\PbSyntaxHighlighter.cs" />
     <Compile Include="UI\SourceExplorerPanel.cs" />
     <Compile Include="UI\VsPalette.cs" />

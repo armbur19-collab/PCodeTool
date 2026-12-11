@@ -20,6 +20,11 @@
         private System.Windows.Forms.ToolStripMenuItem miFind;
         private System.Windows.Forms.ToolStripMenuItem miReplace;
         private System.Windows.Forms.ToolStripMenuItem miGoto;
+        private System.Windows.Forms.ToolStripMenuItem miMarker;
+        private System.Windows.Forms.ToolStripMenuItem miToggleMarker;
+        private System.Windows.Forms.ToolStripMenuItem miNextMarker;
+        private System.Windows.Forms.ToolStripMenuItem miPrevMarker;
+        private System.Windows.Forms.ToolStripMenuItem miClearMarkers;
         private System.Windows.Forms.ToolStripMenuItem menuHelp;
         private System.Windows.Forms.ToolStripMenuItem miAbout;
 
@@ -58,6 +63,11 @@
             this.miFind = new System.Windows.Forms.ToolStripMenuItem();
             this.miReplace = new System.Windows.Forms.ToolStripMenuItem();
             this.miGoto = new System.Windows.Forms.ToolStripMenuItem();
+            this.miMarker = new System.Windows.Forms.ToolStripMenuItem();
+            this.miToggleMarker = new System.Windows.Forms.ToolStripMenuItem();
+            this.miNextMarker = new System.Windows.Forms.ToolStripMenuItem();
+            this.miPrevMarker = new System.Windows.Forms.ToolStripMenuItem();
+            this.miClearMarkers = new System.Windows.Forms.ToolStripMenuItem();
             this.menuHelp = new System.Windows.Forms.ToolStripMenuItem();
             this.miAbout = new System.Windows.Forms.ToolStripMenuItem();
             this.dockPanel = new WeifenLuo.WinFormsUI.Docking.DockPanel();
@@ -179,10 +189,53 @@
             this.menuTools.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.miFind,
             this.miReplace,
-            this.miGoto});
+            this.miGoto,
+            new System.Windows.Forms.ToolStripSeparator(),
+            this.miMarker});
             this.menuTools.Name = "menuTools";
             this.menuTools.Size = new System.Drawing.Size(51, 22);
             this.menuTools.Text = "&Extras";
+            // 
+            // miMarker
+            // 
+            this.miMarker.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.miToggleMarker,
+            this.miNextMarker,
+            this.miPrevMarker,
+            new System.Windows.Forms.ToolStripSeparator(),
+            this.miClearMarkers});
+            this.miMarker.Name = "miMarker";
+            this.miMarker.Size = new System.Drawing.Size(211, 22);
+            this.miMarker.Text = "Marker";
+            // 
+            // miToggleMarker
+            // 
+            this.miToggleMarker.Name = "miToggleMarker";
+            this.miToggleMarker.ShortcutKeys = ((System.Windows.Forms.Keys)((System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.F2)));
+            this.miToggleMarker.Size = new System.Drawing.Size(220, 22);
+            this.miToggleMarker.Text = "Marker setzen/entfernen";
+            // 
+            // miNextMarker
+            // 
+            this.miNextMarker.Name = "miNextMarker";
+            this.miNextMarker.ShortcutKeys = System.Windows.Forms.Keys.F2;
+            this.miNextMarker.Size = new System.Drawing.Size(220, 22);
+            this.miNextMarker.Text = "Nächster Marker";
+            // 
+            // miPrevMarker
+            // 
+            this.miPrevMarker.Name = "miPrevMarker";
+            this.miPrevMarker.ShortcutKeys = ((System.Windows.Forms.Keys)((System.Windows.Forms.Keys.Shift | System.Windows.Forms.Keys.F2)));
+            this.miPrevMarker.Size = new System.Drawing.Size(220, 22);
+            this.miPrevMarker.Text = "Vorheriger Marker";
+            // 
+            // miClearMarkers
+            // 
+            this.miClearMarkers.Name = "miClearMarkers";
+            this.miClearMarkers.ShortcutKeys = ((System.Windows.Forms.Keys)(((System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.Shift) 
+            | System.Windows.Forms.Keys.F2)));
+            this.miClearMarkers.Size = new System.Drawing.Size(220, 22);
+            this.miClearMarkers.Text = "Alle Marker entfernen";
             // 
             // miFind
             // 

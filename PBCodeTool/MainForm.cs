@@ -111,6 +111,10 @@ namespace PBCodeTool
             miFind.Click += delegate { RunOnActiveEditor(delegate(EditorPanel editor) { editor.ShowFind(); }); };
             miReplace.Click += delegate { RunOnActiveEditor(delegate(EditorPanel editor) { editor.ShowReplace(); }); };
             miGoto.Click += delegate { RunOnActiveEditor(delegate(EditorPanel editor) { editor.ShowGoTo(); }); };
+            miToggleMarker.Click += delegate { RunOnActiveEditor(delegate(EditorPanel editor) { editor.ToggleMarkerAtCaret(); }); };
+            miNextMarker.Click += delegate { RunOnActiveEditor(delegate(EditorPanel editor) { editor.GotoNextMarker(); }); };
+            miPrevMarker.Click += delegate { RunOnActiveEditor(delegate(EditorPanel editor) { editor.GotoPreviousMarker(); }); };
+            miClearMarkers.Click += delegate { RunOnActiveEditor(delegate(EditorPanel editor) { editor.ClearMarkers(); }); };
             miAbout.Click += delegate { ShowAbout(); };
 
             dockPanel.ActiveDocumentChanged += DockPanelActiveDocumentChanged;
@@ -447,6 +451,11 @@ namespace PBCodeTool
             miFind.Enabled = hasEditor;
             miReplace.Enabled = hasEditor;
             miGoto.Enabled = hasEditor;
+            miMarker.Enabled = hasEditor;
+            miToggleMarker.Enabled = hasEditor;
+            miNextMarker.Enabled = hasEditor;
+            miPrevMarker.Enabled = hasEditor;
+            miClearMarkers.Enabled = hasEditor;
         }
 
         private bool ConfirmSaveChanges()
