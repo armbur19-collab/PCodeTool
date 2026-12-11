@@ -30,6 +30,9 @@ namespace PBCodeTool.UI
         private const int MaxFilterResults = 3000;
         private const int EmSetCueBanner = 0x1501;
 
+        private static readonly Color ActiveChipBack = Color.FromArgb(0xC6, 0xEF, 0xCE);
+        private static readonly Color ActiveChipBorder = Color.FromArgb(0x6F, 0xC4, 0x84);
+
         private readonly TreeView _tree;
         private readonly ToolStrip _toolStrip;
         private readonly TextBox _filterBox;
@@ -434,9 +437,23 @@ namespace PBCodeTool.UI
 
                 var kind = (PbSourceKind)chip.Tag;
                 bool hidden = _hiddenTypes.Contains(kind);
-                chip.ForeColor = hidden ? VsPalette.MutedText : SourceIconList.KindColor(kind);
-                chip.BackColor = hidden ? VsPalette.Window : VsPalette.Surface;
-                chip.FlatAppearance.BorderColor = hidden ? VsPalette.Window : VsPalette.Border;
+                if (hidden)
+                {
+                    // Aus: grau in den Hintergrund getaucht.
+                    chip.ForeColor = VsPalette.MutedText;
+                    chip.BackColor = VsPalette.Window;
+                    chip.FlatAppearance.BorderColor = VsPalette.Border;
+                    chip.FlatAppearance.BorderSize = 1;
+                }
+                else
+                {
+                    // Aktiv: grüner Hintergrund wie ein angekreuztes Kästchen,
+                    // damit der Zustand auf einen Blick erkennbar ist.
+                    chip.ForeColor = SourceIconList.KindColor(kind);
+                    chip.BackColor = ActiveChipBack;
+                    chip.FlatAppearance.BorderColor = ActiveChipBorder;
+                    chip.FlatAppearance.BorderSize = 2;
+                }
             }
         }
 

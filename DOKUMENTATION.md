@@ -222,9 +222,11 @@ also erhalten. Gelesen/geschrieben wird über `File.ReadAllBytes`/`WriteAllText`
   sichtbar bleiben.
 * **Typfilter-Chips**: Unter dem Suchfeld liegt eine Leiste mit kleinen
   Quadern für die Objektarten (A, W, U, F, S, M, D, Q, P, J in den
-  Icon-Farben) plus „Alle“-Zurücksetzen. Klick blendet eine Art aus/ein
-  (Chip wird ausgegraut, Wurzelzeile zeigt „x von y Dateien“); Rechtsklick
-  auf einen Chip bietet „Nur diesen Typ anzeigen“ und „Alle Typen anzeigen“.
+  Icon-Farben) plus „Alle“-Zurücksetzen. Aktive Chips haben einen grünen
+  Hintergrund mit kräftigerem Rand (Zustand auf einen Blick erkennbar),
+  ausgeblendete Typen sind grau. Klick blendet eine Art aus/ein
+  (Wurzelzeile zeigt „x von y Dateien“); Rechtsklick auf einen Chip bietet
+  „Nur diesen Typ anzeigen“ und „Alle Typen anzeigen“.
   Die Leiste bricht bei schmalem Explorer um (zweizeilig) statt zu scrollen.
 * Baum: Wurzelknoten „&lt;Projekt&gt; (n Dateien)“, darunter Verzeichnisse und
   Dateien; Ordner vor Dateien, jeweils alphabetisch (`TreeViewNodeSorter`).
@@ -524,6 +526,7 @@ ERGEBNIS: OK
 
 ```
 [OK] Chips mit Kürzeln vorhanden -> A, W, U, F, S, M, D, Q, P, J, Alle
+[OK] Aktive Chips haben grünen Hintergrund
 [OK] DataWindow-Dateien sichtbar -> 12665
 [OK] Chip 'D' ausgeblendet -> 8.772 von 21.437 Dateien, kein .srd mehr im Baum
 [OK] Chip 'D' ausgegraut; zweiter Klick blendet ein
