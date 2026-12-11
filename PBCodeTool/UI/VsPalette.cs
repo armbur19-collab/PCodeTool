@@ -130,6 +130,13 @@ namespace PBCodeTool.UI
     /// <summary>Erzeugt die kleinen Typ-Icons für den Source Explorer.</summary>
     internal sealed class SourceIconList : IDisposable
     {
+        /// <summary>Farbe je Objektart (für Icons und Typfilter-Chips).</summary>
+        public static Color KindColor(PbSourceKind kind)
+        {
+            Color color;
+            return KindColors.TryGetValue(kind, out color) ? color : Color.Gray;
+        }
+
         private static readonly Dictionary<PbSourceKind, Color> KindColors = new Dictionary<PbSourceKind, Color>
         {
             { PbSourceKind.Application, Color.FromArgb(0xC0, 0x50, 0x4D) },

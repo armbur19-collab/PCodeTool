@@ -76,7 +76,9 @@
     <Compile Include="UI\EditorPanel.cs" />
     <Compile Include="UI\HighlightStyles.cs" />
     <Compile Include="UI\MarkerStyles.cs" />
-    <Compile Include="UI\ModernLightTheme.cs" />
+    <Compile Include="UI\ModernLightTheme.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="UI\PbCodeEditor.cs" />
     <Compile Include="UI\PbSyntaxHighlighter.cs" />
     <Compile Include="UI\SourceExplorerPanel.cs" />

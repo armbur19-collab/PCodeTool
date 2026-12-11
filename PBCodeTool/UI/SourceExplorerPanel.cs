@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
@@ -35,9 +36,11 @@ namespace PBCodeTool.UI
         private readonly Button _regexButton;
         private readonly ToolTip _toolTip;
         private readonly Panel _filterPanel;
+        private readonly FlowLayoutPanel _typeBar;
         private readonly SourceIconList _icons;
         private PbProject _project;
         private bool _regexMode;
+        private readonly HashSet<PbSourceKind> _hiddenTypes = new HashSet<PbSourceKind>();
 
         public SourceExplorerPanel()
         {
@@ -110,6 +113,19 @@ namespace PBCodeTool.UI
             _filterPanel.Controls.Add(_regexButton);
             UpdateRegexButton();
 
+            // Typfilter-Chips (A/W/U/F/...) direkt unter dem Suchfeld.
+            // Umbruch + AutoSize: bei schmalem Explorer zweizeilig statt
+            // Rollbalken (würde die Chips abschneiden).
+            _typeBar = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top,
+                AutoSize = true,
+                Padding = new Padding(4, 3, 4, 3),
+                BackColor = VsPalette.Window,
+                WrapContents = true,
+                Visible = false
+            };
+
             _toolStrip = new ToolStrip
             {
                 GripStyle = ToolStripGripStyle.Hidden,
@@ -138,6 +154,7 @@ namespace PBCodeTool.UI
             _toolStrip.Items.Add(collapseButton);
 
             Controls.Add(_tree);
+            Controls.Add(_typeBar);
             Controls.Add(_filterPanel);
             Controls.Add(_toolStrip);
 
@@ -155,6 +172,7 @@ namespace PBCodeTool.UI
         public void LoadProject(PbProject project)
         {
             _project = project;
+            BuildTypeBar();
             Rebuild();
         }
 
@@ -173,7 +191,11 @@ namespace PBCodeTool.UI
                     return;
                 }
 
-                var root = new TreeNode(string.Format("{0}   ({1:N0} Dateien)", _project.Name, _project.Files.Count))
+                List<PbSourceFile> visible = _hiddenTypes.Count == 0
+                    ? _project.Files.ToList()
+                    : _project.Files.Where(f => !_hiddenTypes.Contains(f.Kind)).ToList();
+
+                var root = new TreeNode()
                 {
                     ImageIndex = _icons.RootIndex,
                     SelectedImageIndex = _icons.RootIndex,
@@ -182,11 +204,14 @@ namespace PBCodeTool.UI
 
                 if (filter.Length == 0)
                 {
-                    BuildFolderTree(root, _project.Files);
+                    root.Text = _hiddenTypes.Count == 0
+                        ? string.Format("{0}   ({1:N0} Dateien)", _project.Name, _project.Files.Count)
+                        : string.Format("{0}   ({1:N0} von {2:N0} Dateien)", _project.Name, visible.Count, _project.Files.Count);
+                    BuildFolderTree(root, visible);
                 }
                 else
                 {
-                    BuildFilteredList(root, _project.Files, filter);
+                    BuildFilteredList(root, visible, filter);
                 }
 
                 _tree.Nodes.Add(root);
@@ -251,6 +276,168 @@ namespace PBCodeTool.UI
             _toolTip.SetToolTip(_regexButton, _regexMode
                 ? "Regex-Suche ist AKTIV – klicken zum Ausschalten"
                 : "Regex-Suche inaktiv – klicken, um nach regulären Ausdrücken zu suchen");
+        }
+
+        // ------------------------------------------------------- Typfilter-Chips
+
+        private void BuildTypeBar()
+        {
+            _typeBar.SuspendLayout();
+            try
+            {
+                _typeBar.Controls.Clear();
+
+                if (_project == null)
+                {
+                    _typeBar.Visible = false;
+                    return;
+                }
+
+                var counts = new Dictionary<PbSourceKind, int>();
+                foreach (PbSourceFile file in _project.Files)
+                {
+                    int count;
+                    counts.TryGetValue(file.Kind, out count);
+                    counts[file.Kind] = count + 1;
+                }
+
+                foreach (PbSourceKind kind in (PbSourceKind[])Enum.GetValues(typeof(PbSourceKind)))
+                {
+                    int count;
+                    if (!counts.TryGetValue(kind, out count) || count == 0)
+                    {
+                        continue;
+                    }
+
+                    _typeBar.Controls.Add(CreateTypeChip(kind, count));
+                }
+
+                _typeBar.Controls.Add(CreateResetChip());
+                _typeBar.Visible = true;
+                UpdateTypeChips();
+            }
+            finally
+            {
+                _typeBar.ResumeLayout();
+            }
+        }
+
+        private Button CreateTypeChip(PbSourceKind kind, int count)
+        {
+            var chip = new Button
+            {
+                Width = 24,
+                Height = 20,
+                Margin = new Padding(0, 0, 1, 0),
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 8.25F, FontStyle.Bold),
+                TabStop = false,
+                Text = PbSourceKinds.GlyphOf(kind),
+                Tag = kind
+            };
+            chip.FlatAppearance.BorderColor = VsPalette.Border;
+            chip.FlatAppearance.MouseOverBackColor = VsPalette.Hover;
+            chip.FlatAppearance.MouseDownBackColor = VsPalette.Pressed;
+            chip.Click += delegate { ToggleType(kind); };
+
+            var menu = new ContextMenuStrip { Renderer = new VsMenuRenderer() };
+            var soloItem = new ToolStripMenuItem("Nur diesen Typ anzeigen");
+            soloItem.Click += delegate { ShowOnlyType(kind); };
+            var allItem = new ToolStripMenuItem("Alle Typen anzeigen");
+            allItem.Click += delegate { ShowAllTypes(); };
+            menu.Items.Add(soloItem);
+            menu.Items.Add(allItem);
+            chip.ContextMenuStrip = menu;
+
+            _toolTip.SetToolTip(chip, string.Format("{0} ({1:N0}) – Klick blendet den Typ aus/zun ein",
+                PbSourceKinds.NameOf(kind), count));
+            return chip;
+        }
+
+        private Button CreateResetChip()
+        {
+            var chip = new Button
+            {
+                Width = 36,
+                Height = 20,
+                Margin = new Padding(3, 0, 1, 0),
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 8.25F),
+                TabStop = false,
+                Text = "Alle",
+                Tag = "reset"
+            };
+            chip.FlatAppearance.BorderColor = VsPalette.Border;
+            chip.FlatAppearance.MouseOverBackColor = VsPalette.Hover;
+            chip.FlatAppearance.MouseDownBackColor = VsPalette.Pressed;
+            chip.Click += delegate { ShowAllTypes(); };
+            _toolTip.SetToolTip(chip, "Alle Objektarten wieder anzeigen");
+            return chip;
+        }
+
+        private void ToggleType(PbSourceKind kind)
+        {
+            if (!_hiddenTypes.Remove(kind))
+            {
+                _hiddenTypes.Add(kind);
+            }
+
+            UpdateTypeChips();
+            Rebuild();
+        }
+
+        private void ShowOnlyType(PbSourceKind kind)
+        {
+            _hiddenTypes.Clear();
+            foreach (PbSourceKind other in (PbSourceKind[])Enum.GetValues(typeof(PbSourceKind)))
+            {
+                if (other != kind)
+                {
+                    _hiddenTypes.Add(other);
+                }
+            }
+
+            UpdateTypeChips();
+            Rebuild();
+        }
+
+        private void ShowAllTypes()
+        {
+            if (_hiddenTypes.Count == 0)
+            {
+                return;
+            }
+
+            _hiddenTypes.Clear();
+            UpdateTypeChips();
+            Rebuild();
+        }
+
+        private void UpdateTypeChips()
+        {
+            foreach (Control control in _typeBar.Controls)
+            {
+                var chip = control as Button;
+                if (chip == null)
+                {
+                    continue;
+                }
+
+                if (Equals(chip.Tag, "reset"))
+                {
+                    bool anyHidden = _hiddenTypes.Count > 0;
+                    chip.ForeColor = anyHidden ? VsPalette.Accent : VsPalette.MutedText;
+                    chip.Font = new Font("Segoe UI", 8.25F, anyHidden ? FontStyle.Bold : FontStyle.Regular);
+                    chip.BackColor = VsPalette.Surface;
+                    continue;
+                }
+
+                var kind = (PbSourceKind)chip.Tag;
+                bool hidden = _hiddenTypes.Contains(kind);
+                chip.ForeColor = hidden ? VsPalette.MutedText : SourceIconList.KindColor(kind);
+                chip.BackColor = hidden ? VsPalette.Window : VsPalette.Surface;
+                chip.FlatAppearance.BorderColor = hidden ? VsPalette.Window : VsPalette.Border;
+            }
         }
 
         private void ShowPlaceholder()
@@ -548,6 +735,11 @@ namespace PBCodeTool.UI
             if (disposing)
             {
                 _icons.Dispose();
+                if (_toolTip != null)
+                {
+                    _toolTip.Dispose();
+                }
+
                 if (_toolStrip != null)
                 {
                     _toolStrip.Dispose();

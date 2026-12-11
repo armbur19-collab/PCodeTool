@@ -97,7 +97,7 @@ UI/VsPalette      Farben, ColorTable/Renderer, Icons, App-Icon
 | `PowerBuilder/PbSourceKind.cs` | 98 | Typ-Enum, Endungs-Mapping, Anzeigenamen, Icon-Kürzel |
 | `PowerBuilder/PbSourceFile.cs` | 90 | Dateimodell, Bibliotheksname, relativer Pfad |
 | `PowerBuilder/PbFileIO.cs` | 62 | Kodierung erkennen/schreiben |
-| `UI/SourceExplorerPanel.cs` | 597 | Source Explorer (inkl. Regex-Filter und Verzeichnisbaum der Treffer) |
+| `UI/SourceExplorerPanel.cs` | 789 | Source Explorer (Regex-Filter, Verzeichnisbaum der Treffer, Typfilter-Chips) |
 | `UI/EditorPanel.cs` | 1160 | Code-Fenster, Funktions-Dropdown, Worthervorhebung, Marker, Vorkommen-Markierungen, Speichern |
 | `UI/PbCodeEditor.cs` | 101 | Editor-Steuerelement mit Randspalten- und Rechtsklickbehandlung |
 | `UI/MarkerStyles.cs` | 81 | Markerfarben und Toolbar-Symbole |
@@ -220,6 +220,12 @@ also erhalten. Gelesen/geschrieben wird über `File.ReadAllBytes`/`WriteAllText`
   Verzeichnisknotens (Parent-Verzeichnisse verschachtelt). Nach dem Filtern
   werden alle Verzeichnisknoten automatisch aufgeklappt, damit die Treffer
   sichtbar bleiben.
+* **Typfilter-Chips**: Unter dem Suchfeld liegt eine Leiste mit kleinen
+  Quadern für die Objektarten (A, W, U, F, S, M, D, Q, P, J in den
+  Icon-Farben) plus „Alle“-Zurücksetzen. Klick blendet eine Art aus/ein
+  (Chip wird ausgegraut, Wurzelzeile zeigt „x von y Dateien“); Rechtsklick
+  auf einen Chip bietet „Nur diesen Typ anzeigen“ und „Alle Typen anzeigen“.
+  Die Leiste bricht bei schmalem Explorer um (zweizeilig) statt zu scrollen.
 * Baum: Wurzelknoten „&lt;Projekt&gt; (n Dateien)“, darunter Verzeichnisse und
   Dateien; Ordner vor Dateien, jeweils alphabetisch (`TreeViewNodeSorter`).
 * Icons werden zur Laufzeit gezeichnet: farbiges Kürzel je Objektart
@@ -512,6 +518,23 @@ steuert und den Baum prüft:
 ERGEBNIS: OK
 ```
 
+### 7.7 Typfilter-Chips
+
+`TypeFilterTest` prüft die Chip-Leiste im Explorer:
+
+```
+[OK] Chips mit Kürzeln vorhanden -> A, W, U, F, S, M, D, Q, P, J, Alle
+[OK] DataWindow-Dateien sichtbar -> 12665
+[OK] Chip 'D' ausgeblendet -> 8.772 von 21.437 Dateien, kein .srd mehr im Baum
+[OK] Chip 'D' ausgegraut; zweiter Klick blendet ein
+[OK] Kontextmenü 'Nur diesen Typ anzeigen' -> nur DataWindow übrig
+[OK] Chip 'Alle' setzt alle Typen zurück
+ERGEBNIS: OK
+```
+
+Optisch geprüft per `PrintWindow`-Snapshot: eine Zeile bunter Kürzel-Chips
+mit „Alle“-Reset direkt unter dem Suchfeld.
+
 ---
 
 ## 8. Beim Bauen gefundene und behobene Probleme
@@ -586,6 +609,7 @@ ERGEBNIS: OK
 3. Im **Source Explorer** Datei anklicken → sie erscheint als Tab. Im
    Suchfeld kann der Button „*“ reguläre Ausdrücke aktivieren; Treffer werden
    als Baum mit Verzeichnis-Elternknoten angezeigt (automatisch aufgeklappt).
+   Die Chip-Leiste darunter blendet Objektarten (D = DataWindow usw.) ein/aus.
 4. Oben im Code-Fenster im Dropdown **Funktion** eine Funktion/ein Event
    wählen → Cursor springt zur Definition.
 5. *Extras → Suchen/Ersetzen/Gehe zu Zeile* oder Ctrl+F/Ctrl+H/Ctrl+G;

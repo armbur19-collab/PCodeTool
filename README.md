@@ -18,6 +18,9 @@ Stil von Visual Studio 2022 (hell, klare Linien, dezente Ränder).
   * Filterfeld (Name oder Pfad), umschaltbare **Regex-Suche** (Button „*“
     rechts im Suchfeld); Treffer erscheinen als Baum unter ihren
     Verzeichnis-Elternknoten (automatisch aufgeklappt)
+  * **Typfilter-Chips** unter dem Suchfeld: Objektarten (A/W/U/F/S/M/D/Q/P/J)
+    per Klick aus/eingeblendet, Rechtsklick: „nur dieser Typ“/„alle anzeigen“,
+    Chip „Alle“ setzt zurück
   * Kontextmenü (Öffnen, Pfad kopieren, Im Explorer zeigen)
   * Einzelklick auf eine Datei öffnet sie im Code-Fenster
 * **Code-Fenster** (Dokument-Tab)
