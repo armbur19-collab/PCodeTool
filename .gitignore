@@ -1,0 +1,46 @@
+# Visual Studio / MSBuild
+.vs/
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.VC.db
+*.VC.opendb
+*.psess
+*.vsp
+*.vspx
+*.log
+
+# Build-Artefakte
+*.exe
+*.pdb
+*.mdb
+*.cache
+*.ilk
+*.obj
+*.tlog
+*.lastbuildstate
+*.Build.CppClean.log
+
+# NuGet
+packages/
+*.nupkg
+*.nuget.props
+*.nuget.targets
+
+# Test- und Debug-Ausgaben
+TestResults/
+[Dd]ebug[Aa]rtefakte/
+
+# Werkzeuge / temporär
+*.tmp
+*.bak
+*.orig
+*.rej
+Thumbs.db
+desktop.ini
+
+# Hinweis: PBCodeTool\lib\*.dll wird bewusst eingecheckt,
+# damit das Projekt ohne NuGet-Restore gebaut werden kann.

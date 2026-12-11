@@ -1,0 +1,20 @@
+# Standard: Textdateien werden normalisiert (LF im Repo, CRLF im Arbeitsverzeichnis
+# bei core.autocrlf=true).
+* text=auto
+
+# Visual-Studio-Projektdateien immer mit CRLF
+*.sln    text eol=crlf
+*.slnx   text eol=crlf
+*.csproj text eol=crlf
+*.config text eol=crlf
+*.cs     text eol=crlf
+*.resx   text eol=crlf
+*.settings text eol=crlf
+*.md     text eol=crlf
+
+# Binärdateien
+*.dll    binary
+*.exe    binary
+*.png    binary
+*.ico    binary
+*.snk    binary
